@@ -14,6 +14,8 @@ interface PrescriptionTabPanelProps {
   customPrescriptionsTableEndpoint?: string;
   locations: SimpleLocation[];
   isLocationsLoading: boolean;
+  /** MediHealth: the user is locked to `locations` (their own PHC), so start on all of them */
+  lockedToLocations?: boolean;
 }
 
 const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
@@ -23,6 +25,7 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
   customPrescriptionsTableEndpoint,
   locations,
   isLocationsLoading,
+  lockedToLocations = false,
 }) => {
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
@@ -36,13 +39,15 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
   useEffect(() => {
     if (!isInitialized.current && !isLocationsLoading && sessionLocation?.uuid) {
       setFilterLocations(
-        locations?.filter((l) => {
-          return sessionLocation?.uuid === l.associatedPharmacyLocation;
-        }) || [],
+        (lockedToLocations
+          ? locations
+          : locations?.filter((l) => {
+              return sessionLocation?.uuid === l.associatedPharmacyLocation;
+            })) || [],
       );
       isInitialized.current = true; // we only want to run when the component is first mounted so we don't override user changes
     }
-  }, [isLocationsLoading, sessionLocation, locations]);
+  }, [isLocationsLoading, sessionLocation, locations, lockedToLocations]);
 
   return (
     <TabPanel>
@@ -78,7 +83,8 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
         />
       </div>
       <PrescriptionsTable
-        loadData={isTabActive}
+        // wait for the initial location so a PHC never sees other PHCs' prescriptions, even briefly
+        loadData={isTabActive && isInitialized.current}
         status={status}
         stage={stage}
         customPrescriptionsTableEndpoint={customPrescriptionsTableEndpoint}

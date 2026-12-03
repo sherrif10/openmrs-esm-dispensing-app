@@ -2,7 +2,12 @@ import useSWR from 'swr';
 import { vi, describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { openmrsFetch, useFeatureFlag, useSession } from '@openmrs/esm-framework';
-import { MissingOptionalBackendDependencyError, useLocations } from './location.resource';
+import {
+  MissingOptionalBackendDependencyError,
+  isSessionPharmacyLocation,
+  useLocations,
+  usePharmacyScope,
+} from './location.resource';
 import { type PharmacyConfig } from '../config-schema';
 
 const mockUseFeatureFlag = vi.mocked(useFeatureFlag);
@@ -191,5 +196,56 @@ describe('useLocations', () => {
       expect(locations[1].name).toBe('KGH Triage');
       expect(locations[1].associatedPharmacyLocation).toBe(null);
     });
+  });
+});
+
+describe('MediHealth PHC scope', () => {
+  const alafara = { id: 'alafara-uuid', name: 'Alafara PHC', associatedPharmacyLocation: null };
+  const okeAdu = { id: 'okeadu-uuid', name: 'Oke Adu PHC', associatedPharmacyLocation: null };
+  const pharmacy = { id: 'pharmacy-uuid', name: 'Main Pharmacy', associatedPharmacyLocation: 'ward-uuid' };
+  const all = [alafara, okeAdu, pharmacy];
+  const session = (location: string, roles: string[] = ['Inventory Dispensing']) =>
+    mockUseSession.mockReturnValue({
+      sessionLocation: { uuid: location },
+      user: { roles: roles.map((display) => ({ display })) },
+    } as any);
+
+  it('matches the login location itself or its associated pharmacy', () => {
+    expect(isSessionPharmacyLocation(alafara, 'alafara-uuid')).toBe(true);
+    expect(isSessionPharmacyLocation(okeAdu, 'alafara-uuid')).toBe(false);
+    expect(isSessionPharmacyLocation(pharmacy, 'ward-uuid')).toBe(true);
+    expect(isSessionPharmacyLocation(alafara, undefined)).toBe(false);
+  });
+
+  it('locks PHC staff to the PHC they logged in at', () => {
+    session('alafara-uuid');
+    const { result } = renderHook(() => usePharmacyScope(all));
+    expect(result.current.locked).toBe(true);
+    expect(result.current.scopedLocations).toEqual([alafara]);
+    expect(result.current.defaultLocations).toEqual([alafara]);
+  });
+
+  it('keeps every location for superusers', () => {
+    session('alafara-uuid', ['System Developer']);
+    const { result } = renderHook(() => usePharmacyScope(all));
+    expect(result.current.locked).toBe(false);
+    expect(result.current.sessionLocations).toEqual([alafara]);
+    expect(result.current.scopedLocations).toEqual(all);
+    // unchanged upstream default: only a location whose associated pharmacy is the login location
+    expect(result.current.defaultLocations).toEqual([]);
+  });
+
+  it('keeps every location when the login location is not a filter location', () => {
+    session('mobile-clinic-uuid');
+    const { result } = renderHook(() => usePharmacyScope(all));
+    expect(result.current.locked).toBe(false);
+    expect(result.current.scopedLocations).toEqual(all);
+    expect(result.current.defaultLocations).toEqual([]);
+  });
+
+  it('starts a ward login on its associated pharmacy (upstream rule)', () => {
+    session('ward-uuid', ['System Developer']);
+    const { result } = renderHook(() => usePharmacyScope(all));
+    expect(result.current.defaultLocations).toEqual([pharmacy]);
   });
 });
