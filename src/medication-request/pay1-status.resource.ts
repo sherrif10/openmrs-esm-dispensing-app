@@ -10,6 +10,10 @@ export interface Pay1BillStatus {
   receiptNumber: string;
   billStatus: string;
   total: number;
+  patientName: string | null;
+  patientId: string | null;
+  patientPhone: string | null;
+  phoneIsNextOfKin: boolean;
   visitPaymentMethod: string | null;
   pay1Status: 'PENDING' | 'COMPLETED' | 'REVERSED' | 'FAILED' | null;
   pay1InvoiceId: string | null;

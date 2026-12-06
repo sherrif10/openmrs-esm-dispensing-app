@@ -20,6 +20,22 @@ const Pay1PaymentStatus: React.FC<{ receiptNumber: string }> = ({ receiptNumber 
     receipt: status.receiptNumber,
     total: formatNaira(status.total),
   });
+  // Who the Pay1 bill is for, so the pharmacist can confirm it with the patient before handing over drugs.
+  const patientLine = [
+    [status.patientName, status.patientId ? `(${status.patientId})` : null].filter(Boolean).join(' '),
+    status.patientPhone
+      ? status.phoneIsNextOfKin
+        ? t('pay1PhoneNextOfKin', 'Pay1 phone {{phone}} (next of kin)', { phone: status.patientPhone })
+        : t('pay1Phone', 'Pay1 phone {{phone}}', { phone: status.patientPhone })
+      : t('pay1NoPhone', 'no phone on record'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const patient = (
+    <div className="pay1-patient" data-testid="pay1-patient">
+      <strong>{t('pay1Patient', 'Patient')}:</strong> {patientLine}
+    </div>
+  );
   if (status.pay1Status === 'COMPLETED') {
     const details = [
       status.datePaid ? formatDatetime(parseDate(status.datePaid)) : null,
@@ -35,8 +51,9 @@ const Pay1PaymentStatus: React.FC<{ receiptNumber: string }> = ({ receiptNumber 
         hideCloseButton
         title={t('paidViaPay1', 'Paid via Pay1 ✓')}
         subtitle={`${bill}${details ? ' — ' + details : ''}${status.problem ? ' — ' + status.problem : ''}`}
-        data-testid="pay1-status"
-      />
+        data-testid="pay1-status">
+        {patient}
+      </InlineNotification>
     );
   }
   if (status.pay1Status === 'PENDING') {
@@ -51,8 +68,9 @@ const Pay1PaymentStatus: React.FC<{ receiptNumber: string }> = ({ receiptNumber 
           '{{bill}} — the patient pays from their Pay1 account; this changes to Paid by itself.',
           { bill },
         )}
-        data-testid="pay1-status"
-      />
+        data-testid="pay1-status">
+        {patient}
+      </InlineNotification>
     );
   }
   if (status.pay1Status === 'REVERSED' || status.pay1Status === 'FAILED') {
@@ -67,8 +85,9 @@ const Pay1PaymentStatus: React.FC<{ receiptNumber: string }> = ({ receiptNumber 
             : t('pay1NotSent', 'Not sent to Pay1')
         }
         subtitle={`${bill}${status.problem ? ' — ' + status.problem : ''}`}
-        data-testid="pay1-status"
-      />
+        data-testid="pay1-status">
+        {patient}
+      </InlineNotification>
     );
   }
   if (status.visitPaymentMethod === 'Pay1' && status.billStatus !== 'PAID') {
@@ -79,8 +98,9 @@ const Pay1PaymentStatus: React.FC<{ receiptNumber: string }> = ({ receiptNumber 
         hideCloseButton
         title={t('pay1NotSentYet', 'Pay1 visit: bill not sent to Pay1 yet')}
         subtitle={t('pay1NotSentYetDetail', '{{bill}} — it goes to Pay1 within a few minutes.', { bill })}
-        data-testid="pay1-status"
-      />
+        data-testid="pay1-status">
+        {patient}
+      </InlineNotification>
     );
   }
   return null;
