@@ -128,7 +128,15 @@ const PrescriptionsTable: React.FC<PrescriptionsTableProps> = ({
       )}
       {prescriptionsTableRows && (
         <>
-          <DataTable rows={prescriptionsTableRows} headers={columns} isSortable>
+          <DataTable
+            // remount when a Pay1 notification narrowed the list to one prescription: Carbon keeps a row's
+            // earlier (collapsed) state, so the expanded row would otherwise stay closed
+            key={
+              expandSingleRow && prescriptionsTableRows.length === 1 ? `open-${prescriptionsTableRows[0].id}` : 'list'
+            }
+            rows={prescriptionsTableRows}
+            headers={columns}
+            isSortable>
             {({ rows, headers, getExpandHeaderProps, getHeaderProps, getRowProps, getTableProps }) => (
               <TableContainer>
                 <Table {...getTableProps()} useZebraStyles>
