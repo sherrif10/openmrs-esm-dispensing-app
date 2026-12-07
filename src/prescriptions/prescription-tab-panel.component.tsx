@@ -16,6 +16,8 @@ interface PrescriptionTabPanelProps {
   isLocationsLoading: boolean;
   /** MediHealth: the user is locked to `locations` (their own PHC), so start on all of them */
   lockedToLocations?: boolean;
+  /** MediHealth: a search set from outside (the Pay1 bell); a new nonce applies it again */
+  externalSearch?: { term: string; nonce: number } | null;
 }
 
 const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
@@ -26,6 +28,7 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
   locations,
   isLocationsLoading,
   lockedToLocations = false,
+  externalSearch = null,
 }) => {
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
@@ -34,6 +37,13 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [filterLocations, setFilterLocations] = useState<SimpleLocation[]>([]);
+  const [expandSingle, setExpandSingle] = useState(false);
+  useEffect(() => {
+    if (externalSearch?.term) {
+      setSearchTerm(externalSearch.term);
+      setExpandSingle(true);
+    }
+  }, [externalSearch?.term, externalSearch?.nonce]);
 
   // set any initially selected locations
   useEffect(() => {
@@ -71,12 +81,13 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
           )}
         <Search
           closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
-          defaultValue={searchTerm}
+          value={searchTerm}
           placeholder={t('searchByPatientIdOrName', 'Search by patient ID or name')}
           labelText={t('searchByPatientIdOrName', 'Search by patient ID or name')}
           onChange={(e) => {
             e.preventDefault();
             setSearchTerm(e.target.value);
+            setExpandSingle(false);
           }}
           size="md"
           className={styles.patientSearch}
@@ -89,6 +100,7 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
         stage={stage}
         customPrescriptionsTableEndpoint={customPrescriptionsTableEndpoint}
         debouncedSearchTerm={debouncedSearchTerm}
+        expandSingleRow={expandSingle && debouncedSearchTerm === searchTerm}
         locations={
           config.locationBehavior.restrictToVisitLocationDescendants && filterLocations.length === 0
             ? locations

@@ -10,6 +10,7 @@ import StageTiles from '../dispensing-tiles/stage-tiles.component';
 import { useStageDateRange } from './stage-date-range';
 import PatientSearchTabPanel from './patient-search-tab-panel.component';
 import PrescriptionTabPanel from './prescription-tab-panel.component';
+import { OPEN_PAY1_PAYMENT_EVENT, type OpenPay1PaymentDetail } from '../pay1-notifications/pay1-paid.resource';
 import styles from './prescriptions.scss';
 
 const PrescriptionTabLists: React.FC = () => {
@@ -40,6 +41,21 @@ const PrescriptionTabLists: React.FC = () => {
   const firstStageTab = 1;
   const allPrescriptionsTab = firstStageTab + stages.length;
   const [selectedTab, setSelectedTab] = useState(firstStageTab);
+  // MediHealth Pay1 bell: a clicked payment opens that patient's prescriptions (All Prescriptions, any date)
+  const [pay1Search, setPay1Search] = useState<{ term: string; nonce: number } | null>(null);
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<OpenPay1PaymentDetail>).detail;
+      const term = detail?.patientId || detail?.patientName;
+      if (!term) {
+        return;
+      }
+      setPay1Search({ term, nonce: Date.now() });
+      setSelectedTab(allPrescriptionsTab);
+    };
+    window.addEventListener(OPEN_PAY1_PAYMENT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_PAY1_PAYMENT_EVENT, onOpen);
+  }, [allPrescriptionsTab]);
 
   // the tiles count what the stage tabs show by default: the pharmacy linked to this session location.
   // MediHealth: PHC staff only ever get their own PHC (scopedLocations); superusers get every location.
@@ -125,6 +141,7 @@ const PrescriptionTabLists: React.FC = () => {
             ))}
             <PrescriptionTabPanel
               isTabActive={selectedTab === allPrescriptionsTab}
+              externalSearch={pay1Search}
               status={''}
               locations={scopedLocations}
               lockedToLocations={locked}

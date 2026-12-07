@@ -34,6 +34,8 @@ interface PrescriptionsTableProps {
   customPrescriptionsTableEndpoint?: string;
   /** When set, show only the prescriptions in this lab-style stage. */
   stage?: PrescriptionStage;
+  /** MediHealth: open the prescription straight away when the search finds exactly one */
+  expandSingleRow?: boolean;
 }
 
 const PrescriptionsTable: React.FC<PrescriptionsTableProps> = ({
@@ -43,6 +45,7 @@ const PrescriptionsTable: React.FC<PrescriptionsTableProps> = ({
   status,
   customPrescriptionsTableEndpoint,
   stage,
+  expandSingleRow = false,
 }) => {
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
@@ -71,9 +74,11 @@ const PrescriptionsTable: React.FC<PrescriptionsTableProps> = ({
     config.refreshInterval,
   );
   const stageRows = useMemo(() => byStage.rows?.filter((row) => row.stage === stage), [byStage.rows, stage]);
-  const prescriptionsTableRows = stage
-    ? stageRows?.slice(nextOffSet, nextOffSet + pageSize)
-    : table.prescriptionsTableRows;
+  const pageRows = stage ? stageRows?.slice(nextOffSet, nextOffSet + pageSize) : table.prescriptionsTableRows;
+  const prescriptionsTableRows = useMemo(
+    () => (expandSingleRow && pageRows?.length === 1 ? [{ ...pageRows[0], isExpanded: true }] : pageRows),
+    [expandSingleRow, pageRows],
+  );
   const { error, isLoading } = stage ? byStage : table;
   const totalOrders = stage ? stageRows?.length : table.totalOrders;
 
