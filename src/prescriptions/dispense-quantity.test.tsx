@@ -31,11 +31,18 @@ const base: PharmacyBillLine = {
   suggestedQuantity: null,
 };
 
-const renderLine = (line: PharmacyBillLine, quantities = {}, onQuantityChange = vi.fn(), onUnitSaved = vi.fn()) =>
+const renderLine = (
+  line: PharmacyBillLine,
+  quantities = {},
+  onQuantityChange = vi.fn(),
+  onUnitSaved = vi.fn(),
+  { editable = true, locked = false } = {},
+) =>
   render(
     <DispenseQuantity
       line={line}
-      editable
+      editable={editable}
+      locked={locked}
       declined={false}
       quantities={quantities}
       onQuantityChange={onQuantityChange}
@@ -45,13 +52,19 @@ const renderLine = (line: PharmacyBillLine, quantities = {}, onQuantityChange = 
   );
 
 describe('DispenseQuantity', () => {
-  it('shows the prescription for reference and prices the quantity the pharmacy enters', () => {
+  it('prices the quantity the pharmacy enters', () => {
     renderLine(base, { o1: '1' });
-    expect(screen.getByTestId('prescribed-quantity')).toHaveTextContent('Prescribed: 30 Tablet');
     expect(screen.getByTestId('unit-price')).toHaveTextContent(/1,000\.00.*per Pack/);
     expect(screen.getByLabelText('Quantity dispensed (Pack)')).toHaveValue(1);
     // 1 pack, not 30 tablets x the pack price
-    expect(screen.getByTestId('line-total')).toHaveTextContent(/= ₦1,000\.00/);
+    expect(screen.getByTestId('line-total')).toHaveTextContent(/1 Pack × ₦1,000\.00 = ₦1,000\.00/);
+  });
+
+  it('before Pick Order nothing can be entered', () => {
+    renderLine({ ...base, priceUnit: null }, {}, vi.fn(), vi.fn(), { editable: false, locked: true });
+    expect(screen.getByTestId('pick-first')).toHaveTextContent('Pick the order first');
+    expect(screen.queryByTestId('dispense-quantity')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('price-unit-select')).not.toBeInTheDocument();
   });
 
   it('passes what the pharmacist types', async () => {

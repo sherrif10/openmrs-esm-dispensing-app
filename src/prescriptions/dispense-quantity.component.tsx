@@ -15,8 +15,10 @@ import styles from './dispense-quantity.scss';
 
 interface DispenseQuantityProps {
   line: PharmacyBillLine;
-  /** the pharmacy can still enter the quantity (priced, not billed, not declined, not finished) */
+  /** the pharmacy can still enter the quantity (picked, priced, not billed, not declined, not finished) */
   editable: boolean;
+  /** still on the Ordered tab: nothing can be entered until the order is picked */
+  locked?: boolean;
   declined: boolean;
   quantities: DispenseQuantities;
   onQuantityChange: (orderUuid: string, value: string) => void;
@@ -26,13 +28,14 @@ interface DispenseQuantityProps {
 }
 
 /**
- * MediHealth (8 Dec 2026): one drug of the prescription on the Dispensing screen. The doctor's quantity is
- * only shown for reference; the pharmacy enters the quantity it hands over, in the unit the price is per
- * (Tablet, Strip, Pack, Sachet...), and the line total is that quantity x the price.
+ * MediHealth (8 Dec 2026, layout 9 Dec): the "Dispensing" panel of one drug. The pharmacy enters the quantity
+ * it hands over, in the unit the price is per (Tablet, Strip, Pack, Sachet...), once the order is picked; the
+ * line is that quantity x the price. The doctor's quantity is shown in the card's Prescription column.
  */
 const DispenseQuantity: React.FC<DispenseQuantityProps> = ({
   line,
   editable,
+  locked = false,
   declined,
   quantities,
   onQuantityChange,
@@ -129,53 +132,54 @@ const DispenseQuantity: React.FC<DispenseQuantityProps> = ({
     </div>
   );
 
+  const priceRow = (
+    <div className={styles.row}>
+      <span className={styles.label}>{t('priceLabel', 'Price')}</span>
+      <span className={styles.value} data-testid="unit-price">
+        <strong>{formatNaira(line.unitPrice)}</strong>
+        {unitName && !changingUnit && <span className={styles.per}> {t('perUnit', 'per {{unit}}', { unit: unitName })}</span>}
+        {unitName && !changingUnit && canSetUnit && editable && !declined && (
+          <Button kind="ghost" size="sm" className={styles.change} onClick={() => setChangingUnit(true)}>
+            {t('change', 'Change')}
+          </Button>
+        )}
+      </span>
+    </div>
+  );
+
   if (!line.priced) {
     return (
-      <p className={styles.line} data-testid="drug-price">
-        <span className={styles.reference}>
-          {t('prescribedQuantity', 'Prescribed')}: {prescribed}
-        </span>{' '}
-        {t('noPriceInBilling', 'No price in billing')}
-      </p>
+      <div className={styles.panel} data-testid="drug-price">
+        <p className={styles.muted}>{t('noPriceInBilling', 'No price in billing')}</p>
+      </div>
     );
   }
 
   if (line.billed) {
     return (
-      <p className={styles.line} data-testid="drug-price">
-        <span className={styles.reference}>
-          {t('prescribedQuantity', 'Prescribed')}: {prescribed}
-        </span>
-        <span>
-          {line.billedQuantity ?? line.quantity} {unitName ?? ''} {'×'} {formatNaira(line.unitPrice)} ={' '}
-          <strong>{formatNaira(line.total)}</strong>
-        </span>
+      <div className={styles.panel} data-testid="drug-price">
+        {priceRow}
+        <div className={styles.row}>
+          <span className={styles.label}>{t('billedLabel', 'Billed')}</span>
+          <span className={styles.value}>
+            {line.billedQuantity ?? line.quantity} {unitName ?? ''} {'×'} {formatNaira(line.unitPrice)} ={' '}
+            <strong>{formatNaira(line.total)}</strong>
+          </span>
+        </div>
         <Tag type="green">{t('billedOn', 'Billed ({{receipt}})', { receipt: line.billed })}</Tag>
-      </p>
+      </div>
     );
   }
 
   return (
-    <div className={styles.block} data-testid="drug-price">
-      <p className={styles.line}>
-        <span className={styles.reference} data-testid="prescribed-quantity">
-          {t('prescribedQuantity', 'Prescribed')}: {prescribed}
-        </span>
-        <span data-testid="unit-price">
-          {t('priceLabel', 'Price')}: <strong>{formatNaira(line.unitPrice)}</strong>{' '}
-          {unitName && !changingUnit && (
-            <>
-              {t('perUnit', 'per {{unit}}', { unit: unitName })}
-              {canSetUnit && editable && (
-                <Button kind="ghost" size="sm" className={styles.change} onClick={() => setChangingUnit(true)}>
-                  {t('change', 'Change')}
-                </Button>
-              )}
-            </>
-          )}
-        </span>
-        {declined && <span> {t('notCharged', '(declined, not charged)')}</span>}
-      </p>
+    <div className={styles.panel} data-testid="drug-price">
+      {priceRow}
+      {declined && <p className={styles.muted}>{t('notCharged', '(declined, not charged)')}</p>}
+      {locked && !declined && (
+        <p className={styles.pickFirst} data-testid="pick-first">
+          {t('pickFirst', 'Pick the order first, then enter the quantity dispensed here.')}
+        </p>
+      )}
       {editable && !declined && (!unitName || changingUnit) && canSetUnit && unitPicker}
       {editable && !declined && !unitName && !canSetUnit && (
         <p className={styles.warning}>
@@ -197,7 +201,6 @@ const DispenseQuantity: React.FC<DispenseQuantityProps> = ({
             step={1}
             allowEmpty
             hideSteppers
-            size="sm"
             value={typed}
             invalid={typed !== '' && quantity === null}
             invalidText={t('wholeNumber', 'A whole number from 1 to 9999')}
@@ -209,8 +212,9 @@ const DispenseQuantity: React.FC<DispenseQuantityProps> = ({
               onQuantityChange(line.order, String(value ?? (e?.target as HTMLInputElement)?.value ?? ''))
             }
           />
-          <span className={styles.total} data-testid="line-total">
-            = <strong>{formatNaira(lineTotal(line, quantities))}</strong>
+          <span className={styles.sum} data-testid="line-total">
+            {quantity !== null ? `${quantity} ${unitName ?? ''} × ${formatNaira(line.unitPrice)} ` : ''}={' '}
+            <strong>{formatNaira(lineTotal(line, quantities))}</strong>
           </span>
         </div>
       )}

@@ -49,8 +49,9 @@ interface BulkActionsProps {
  * - Pick Order: every ordered drug moves to Picked in one click.
  * - Dispense Drugs: every picked drug is dispensed in one click (moving to Dispensed), and one bill is
  *   sent to the cashier for the dispensed drugs that have a price.
- * - Pay1 visits (payBeforeDispense): the bill is made at Pick Order (it goes to Pay1), and Dispense
- *   Drugs stays locked until that bill is paid. The server refuses it too.
+ * - Pay1 visits (payBeforeDispense): after Pick Order the pharmacy enters the quantities on the Picked tab and
+ *   presses "Create Pay1 bill" (it goes to Pay1); Dispense Drugs stays locked until that bill is paid. The
+ *   server refuses it too. (Until 9 Dec 2026 the Pay1 bill was made at Pick Order.)
  * - MediHealth (8 Dec 2026): every priced drug is billed at the quantity the pharmacy entered, in the unit
  *   its price is per, and dispensed at that quantity; the buttons that bill wait until each has one.
  */
@@ -81,7 +82,8 @@ const BulkActions: React.FC<BulkActionsProps> = ({
   const missing = (orderUuids: Array<string>) =>
     pricesAvailable && requireQuantity ? ordersMissingQuantity(orderUuids, linesByOrder, quantities) : [];
   const drugName = (uuid: string) => linesByOrder[uuid]?.drug ?? uuid;
-  const missingAtPick = payBeforeDispense ? missing(toPick.map((bundle) => bundle.request.id)) : [];
+  // Pick Order needs nothing: the quantity is entered after picking (MediHealth, 9 Dec 2026)
+  const missingAtPick: Array<string> = [];
   const missingAtDispense = payBeforeDispense ? [] : missing(toDispense.map((bundle) => bundle.request.id));
   const user = session?.user?.person?.display ?? session?.user?.display;
   // Pay1: picked drugs still to pay for, and those of them not billed yet (picked before this rule)
@@ -146,9 +148,6 @@ const BulkActions: React.FC<BulkActionsProps> = ({
         title: t('orderPicked', 'Order picked'),
         subtitle: t('drugsMovedToPicked', '{{count}} drug(s) moved to Picked', { count: toPick.length }),
       });
-      if (payBeforeDispense) {
-        await billForPay1(toPick.map((bundle) => bundle.request.id));
-      }
     } catch (error) {
       showSnackbar({
         kind: 'error',
@@ -275,7 +274,8 @@ const BulkActions: React.FC<BulkActionsProps> = ({
         )}
         {pickedUnbilled.length > 0 && (
           <Button
-            kind="secondary"
+            kind="primary"
+            data-testid="create-pay1-bill"
             onClick={() => void createPay1Bill()}
             disabled={disabled || Boolean(busy) || missing(pickedUnbilled).length > 0}>
             {busy === 'bill' ? (

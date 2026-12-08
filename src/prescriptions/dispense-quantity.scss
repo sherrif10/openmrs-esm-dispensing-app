@@ -2,20 +2,34 @@
 @use '@carbon/type';
 @use '@carbon/colors';
 
-.block {
-  margin: layout.$spacing-03 0;
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-04;
 }
 
-.line {
+.row {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+  column-gap: layout.$spacing-04;
+}
+
+.label {
   @include type.type-style('body-compact-01');
+  color: colors.$gray-60;
+}
+
+.value {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-100;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: layout.$spacing-04;
-  margin: layout.$spacing-02 0;
+  gap: layout.$spacing-02;
 }
 
-.reference {
+.per {
   color: colors.$gray-70;
 }
 
@@ -24,12 +38,25 @@
   padding: 0 layout.$spacing-03;
 }
 
+.muted {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-60;
+}
+
+.pickFirst {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+  background-color: colors.$white-0;
+  border: 1px dashed colors.$gray-40;
+  border-radius: 4px;
+  padding: layout.$spacing-03 layout.$spacing-04;
+}
+
 .unitPicker {
   display: flex;
   align-items: flex-end;
   gap: layout.$spacing-03;
-  margin: layout.$spacing-03 0;
-  max-width: 24rem;
+  max-width: 22rem;
 
   :global(.cds--form-item) {
     flex: 1 1 auto;
@@ -40,18 +67,23 @@
   display: flex;
   align-items: center;
   gap: layout.$spacing-02;
-  min-height: 2rem;
+  min-height: 2.5rem;
 }
 
 .entry {
   display: flex;
   align-items: flex-end;
+  flex-wrap: wrap;
   gap: layout.$spacing-04;
-  max-width: 24rem;
+
+  :global(.cds--form-item) {
+    flex: 0 1 12rem;
+  }
 }
 
-.total {
+.sum {
   @include type.type-style('body-compact-02');
+  color: colors.$gray-100;
   padding-bottom: layout.$spacing-03;
   white-space: nowrap;
 }
@@ -59,5 +91,4 @@
 .warning {
   @include type.type-style('helper-text-01');
   color: colors.$orange-60;
-  margin-top: layout.$spacing-02;
 }
