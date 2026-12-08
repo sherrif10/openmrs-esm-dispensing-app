@@ -1,0 +1,51 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+
+.block {
+  margin: layout.$spacing-03 0;
+}
+
+.line {
+  @include type.type-style('body-compact-01');
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-04;
+  margin: layout.$spacing-02 0;
+}
+
+.reference {
+  color: colors.$gray-70;
+}
+
+.change {
+  min-height: auto;
+  padding: 0 layout.$spacing-03;
+}
+
+.unitPicker {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-03;
+  margin: layout.$spacing-02 0;
+}
+
+.entry {
+  display: flex;
+  align-items: flex-end;
+  gap: layout.$spacing-04;
+  max-width: 24rem;
+}
+
+.total {
+  @include type.type-style('body-compact-02');
+  padding-bottom: layout.$spacing-03;
+  white-space: nowrap;
+}
+
+.warning {
+  @include type.type-style('helper-text-01');
+  color: colors.$orange-60;
+  margin-top: layout.$spacing-02;
+}

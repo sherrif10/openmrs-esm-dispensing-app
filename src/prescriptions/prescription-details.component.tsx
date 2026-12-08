@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Checkbox, SkeletonText, Tag, Tile } from '@carbon/react';
 import { WarningFilled } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
@@ -10,8 +10,10 @@ import {
   getMostRecentMedicationDispenseStatus,
   isBundleDeclined,
   isBundleDispensable,
+  isBundlePickable,
 } from '../utils';
-import { formatNaira, usePharmacyBill } from '../medication-request/pharmacy-bill.resource';
+import { type DispenseQuantities, usePharmacyBill, usePriceUnits } from '../medication-request/pharmacy-bill.resource';
+import DispenseQuantity from './dispense-quantity.component';
 import BulkActions from './bulk-actions.component';
 import Pay1PaymentStatus from './pay1-payment-status.component';
 import { PRIVILEGE_CREATE_DISPENSE } from '../constants';
@@ -47,6 +49,7 @@ const PrescriptionDetails: React.FC<{
     linesByOrder,
     payBeforeDispense,
     bills,
+    requireQuantity,
     error: pricesError,
     mutate: reloadPrices,
   } = usePharmacyBill(bulk ? encounterUuid : null);
@@ -61,21 +64,41 @@ const PrescriptionDetails: React.FC<{
   );
   // "Picked from store" ticks: only to help the pharmacist keep track while collecting the drugs
   const [pickedFromStore, setPickedFromStore] = useState<Record<string, boolean>>({});
+  // MediHealth: the quantity the pharmacy hands over, per drug, in the price unit (the bill uses it)
+  const [quantities, setQuantities] = useState<DispenseQuantities>({});
+  const units = usePriceUnits();
+  useEffect(() => {
+    // start from the prescribed quantity only when it is already in the price unit
+    setQuantities((current) => {
+      const next = { ...current };
+      let changed = false;
+      Object.values(linesByOrder).forEach((line) => {
+        if (next[line.order] === undefined && !line.billed && line.suggestedQuantity) {
+          next[line.order] = String(line.suggestedQuantity);
+          changed = true;
+        }
+      });
+      return changed ? next : current;
+    });
+  }, [linesByOrder]);
 
   const priceLine = (bundle: MedicationRequestBundle): React.ReactNode => {
     const line = linesByOrder[bundle.request.id];
     if (!pricesAvailable || !line) {
       return null;
     }
+    const days = config.medicationRequestExpirationPeriodInDays;
+    const open = isBundlePickable(bundle, days) || isBundleDispensable(bundle, days);
     return (
-      <p className={styles.priceLine} data-testid="drug-price">
-        {line.priced
-          ? `${line.quantity} ${line.quantityUnits ?? ''} \u00d7 ${formatNaira(line.unitPrice)} = `
-          : t('noPriceInBilling', 'No price in billing')}
-        {line.priced && <strong>{formatNaira(line.total)}</strong>}
-        {line.billed && <Tag type="green">{t('billedOn', 'Billed ({{receipt}})', { receipt: line.billed })}</Tag>}
-        {isBundleDeclined(bundle) && <span> {t('notCharged', '(declined, not charged)')}</span>}
-      </p>
+      <DispenseQuantity
+        line={line}
+        editable={open && line.priced && !line.billed}
+        declined={isBundleDeclined(bundle)}
+        quantities={quantities}
+        onQuantityChange={(order, value) => setQuantities((current) => ({ ...current, [order]: value }))}
+        units={units}
+        onUnitSaved={() => void reloadPrices()}
+      />
     );
   };
 
@@ -220,6 +243,8 @@ const PrescriptionDetails: React.FC<{
             linesByOrder={linesByOrder}
             payBeforeDispense={pricesAvailable && payBeforeDispense}
             bills={bills}
+            quantities={quantities}
+            requireQuantity={requireQuantity}
             pricesAvailable={pricesAvailable}
             onBillChanged={() => void reloadPrices()}
             disabled={staleEncounterUuids.includes(encounterUuid)}
