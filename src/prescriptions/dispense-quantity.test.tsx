@@ -67,12 +67,19 @@ describe('DispenseQuantity', () => {
     expect(screen.getByTestId('over-prescribed')).toHaveTextContent('More than prescribed (30 Tablet).');
   });
 
-  it('asks what the price is per before the quantity, and saves it', async () => {
+  it('asks what the price is per before the quantity, and saves it only on Save', async () => {
     const onUnitSaved = vi.fn();
     vi.mocked(openmrsFetch).mockResolvedValue({ data: {} } as never);
     renderLine({ ...base, priceUnit: null }, {}, vi.fn(), onUnitSaved);
     expect(screen.getByLabelText('Quantity dispensed')).toBeDisabled();
+    expect(screen.getByTestId('save-price-unit')).toBeDisabled();
+    // picking (or arrowing through) the list saves nothing and keeps the list on screen
+    await userEvent.selectOptions(screen.getByTestId('price-unit-select'), 'tab-uuid');
     await userEvent.selectOptions(screen.getByTestId('price-unit-select'), 'pack-uuid');
+    expect(openmrsFetch).not.toHaveBeenCalled();
+    expect(screen.getByTestId('price-unit-select')).toHaveValue('pack-uuid');
+    await userEvent.click(screen.getByTestId('save-price-unit'));
+    expect(openmrsFetch).toHaveBeenCalledTimes(1);
     expect(openmrsFetch).toHaveBeenCalledWith(
       expect.stringContaining('/billing/api/price-units'),
       expect.objectContaining({ method: 'POST', body: { service: 'svc-1', unit: 'pack-uuid' } }),

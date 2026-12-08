@@ -42,6 +42,9 @@ const DispenseQuantity: React.FC<DispenseQuantityProps> = ({
   const { t } = useTranslation();
   const [changingUnit, setChangingUnit] = useState(false);
   const [savingUnit, setSavingUnit] = useState(false);
+  // the unit picked in the list; nothing is saved until the pharmacist presses Save (picking alone used to save,
+  // so a slip of the mouse or an arrow key saved the wrong unit and the list closed under the pharmacist)
+  const [chosenUnit, setChosenUnit] = useState('');
   const unitName = line.priceUnit?.display;
   const typed = quantities[line.order] ?? '';
   const quantity = parseQuantity(typed);
@@ -59,13 +62,14 @@ const DispenseQuantity: React.FC<DispenseQuantityProps> = ({
     quantity > Number(line.prescribedQuantity);
 
   const saveUnit = async (unitUuid: string) => {
-    if (!unitUuid || !line.priceUnitService) {
+    if (!unitUuid || !line.priceUnitService || savingUnit) {
       return;
     }
     setSavingUnit(true);
     try {
       await savePriceUnit(line.priceUnitService, unitUuid);
       setChangingUnit(false);
+      setChosenUnit('');
       onUnitSaved();
     } catch (error) {
       showSnackbar({
@@ -78,24 +82,51 @@ const DispenseQuantity: React.FC<DispenseQuantityProps> = ({
     }
   };
 
+  const pickerValue = chosenUnit || line.priceUnit?.uuid || '';
+  const canSave = Boolean(pickerValue) && pickerValue !== (line.priceUnit?.uuid ?? '');
   const unitPicker = (
-    <span className={styles.unitPicker}>
+    <div className={styles.unitPicker}>
       <Select
         id={`price-unit-${line.order}`}
         labelText={t('pricePer', 'Price per')}
         size="sm"
-        inline
-        defaultValue={line.priceUnit?.uuid ?? ''}
+        value={pickerValue}
         disabled={savingUnit}
         data-testid="price-unit-select"
-        onChange={(e) => void saveUnit(e.target.value)}>
+        onChange={(e) => setChosenUnit(e.target.value)}>
         <SelectItem value="" text={t('chooseUnit', 'Choose unit...')} disabled />
         {units.map((u) => (
           <SelectItem key={u.uuid} value={u.uuid} text={u.display} />
         ))}
       </Select>
-      {savingUnit && <InlineLoading description={t('saving', 'Saving...')} />}
-    </span>
+      <div className={styles.unitActions}>
+        {savingUnit ? (
+          <InlineLoading description={t('saving', 'Saving...')} />
+        ) : (
+          <>
+            <Button
+              kind="primary"
+              size="sm"
+              disabled={!canSave}
+              data-testid="save-price-unit"
+              onClick={() => void saveUnit(pickerValue)}>
+              {t('save', 'Save')}
+            </Button>
+            {changingUnit && (
+              <Button
+                kind="ghost"
+                size="sm"
+                onClick={() => {
+                  setChangingUnit(false);
+                  setChosenUnit('');
+                }}>
+                {t('cancel', 'Cancel')}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
   );
 
   if (!line.priced) {
