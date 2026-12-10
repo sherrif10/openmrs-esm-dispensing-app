@@ -27,6 +27,7 @@ import {
   unbilledOrders,
 } from '../medication-request/pharmacy-bill.resource';
 import styles from './bulk-actions.scss';
+import { plainSendProblem } from '../medication-request/pay1-status.resource';
 
 interface BulkActionsProps {
   encounterUuid: string;
@@ -127,7 +128,7 @@ const BulkActions: React.FC<BulkActionsProps> = ({
           kind: 'warning',
           title: t('billNotAtPay1', 'Bill {{receipt}} created, not at Pay1 yet', { receipt: data?.receiptNumber }),
           subtitle: t('billRetrying', '{{problem}} MediHealth tries again by itself.', {
-            problem: (pay1.problem ?? '').replace(/^Not sent:\s*/i, ''),
+            problem: plainSendProblem(pay1.problem, t),
           }),
         });
       } else {
@@ -256,14 +257,17 @@ const BulkActions: React.FC<BulkActionsProps> = ({
           lowContrast
           hideCloseButton
           data-testid="pay1-dispense-locked"
-          title={t('pay1DispenseLocked', 'Waiting for Pay1 payment')}
+          title={t('pay1DispenseLockedTitle', 'Not paid yet')}
           subtitle={
             pickedUnbilled.length > 0
               ? t(
                   'pay1CreateBillFirst',
                   'Pay1 visit: create the Pay1 bill, then hand over the drugs once the patient has paid.',
                 )
-              : t('pay1DispenseUnlocks', 'Pay1 visit: Dispense Drugs unlocks by itself when the patient has paid.')
+              : t(
+                  'pay1DispenseUnlocksOncePaid',
+                  'Pay1 visit: Dispense Drugs unlocks by itself once the bill is paid (see the Pay1 card above).',
+                )
           }
         />
       )}

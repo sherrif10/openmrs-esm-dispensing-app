@@ -29,6 +29,7 @@ const Pay1LabPaymentStatus: React.FC<{ order?: { uuid?: string } }> = ({ order }
     paidCashier: t('pay1TagPaid', 'Paid'),
     paidProblem: t('pay1TagPaidCheck', 'Paid · check'),
     waiting: t('pay1TagWaiting', 'Pay1: not paid · {{amount}}', { amount }),
+    mismatch: t('pay1TagMismatch', 'Pay1: wrong amount'),
     notSent: t('pay1TagNotSent', 'Pay1: not sent yet · {{amount}}', { amount }),
     failed: t('pay1TagFailed', 'Pay1: not sent'),
     expired: t('pay1TagExpired', 'Pay1: expired'),

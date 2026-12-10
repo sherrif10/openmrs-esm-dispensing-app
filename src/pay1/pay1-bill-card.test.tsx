@@ -9,6 +9,7 @@ import Pay1PaymentStatus from '../prescriptions/pay1-payment-status.component';
 import { slipHtml } from './pay1-slip';
 import {
   checkPay1Payment,
+  plainSendProblem,
   sendBillToPay1,
   usePay1OrderStatus,
   usePay1Status,
@@ -124,17 +125,20 @@ describe('Pay1BillCard', () => {
     expect(screen.queryByText(/not sent/i)).not.toBeInTheDocument();
   });
 
-  it('shows a payment of the wrong amount instead of hiding it under "waiting"', () => {
-    render(
-      <Pay1BillCard
-        status={bill({
-          problemKind: 'AMOUNT_MISMATCH',
-          problem: 'Pay1 says COMPLETED for NGN 2000 but the bill sent was NGN 2400: not marked paid, check it',
-        })}
-      />,
-    );
-    expect(screen.getByTestId('pay1-problem')).toHaveTextContent('does not match this bill');
-    expect(screen.getByTestId('pay1-problem')).toHaveTextContent('NGN 2000');
+  it('shows a payment of the wrong amount as its own red state, with both amounts', () => {
+    const s = bill({
+      problemKind: 'AMOUNT_MISMATCH',
+      problem: 'Pay1 says COMPLETED for NGN 2000 but the bill sent was NGN 2400: not marked paid, check it',
+    });
+    expect(pay1View(s)).toBe('mismatch');
+    render(<Pay1BillCard status={s} />);
+    expect(screen.getByTestId('pay1-card').className).toMatch(/problem/);
+    expect(screen.getByTestId('pay1-status')).toHaveTextContent('Wrong amount paid on Pay1');
+    expect(screen.getByText(/Do not hand over the drugs yet/)).toBeInTheDocument();
+    expect(screen.getByTestId('pay1-problem')).toHaveTextContent(/^Paid on Pay1: ₦2,000\.00 · Bill: ₦2,400\.00$/);
+    expect(screen.getByTestId('pay1-bill-number')).toHaveTextContent('MH-0042-7');
+    expect(screen.queryByRole('button', { name: /Print slip/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Check payment now/ })).toBeInTheDocument();
   });
 
   it('lets the pharmacist send a failed bill again', async () => {
@@ -153,10 +157,27 @@ describe('Pay1BillCard', () => {
       />,
     );
     expect(screen.getByTestId('pay1-status')).toHaveTextContent('Not sent to Pay1');
-    expect(screen.getByTestId('pay1-problem')).toHaveTextContent(/^Pay1 did not answer in time$/);
+    expect(screen.getByTestId('pay1-problem')).toHaveTextContent(
+      /^MediHealth could not reach Pay1 just now \(internet or Pay1 is down\)\.$/,
+    );
     await userEvent.click(screen.getByRole('button', { name: /Send again/ }));
     expect(mockSend).toHaveBeenCalledWith('bill-uuid');
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('says plainly when Pay1 cannot be reached, and keeps what Pay1 itself said', () => {
+    const t = (_key: string, fallback: string) => fallback;
+    const down = 'MediHealth could not reach Pay1 just now (internet or Pay1 is down).';
+    expect(plainSendProblem('The server could not connect to Pay1: Connection refused (Connection refused)', t)).toBe(
+      down,
+    );
+    expect(plainSendProblem('Not sent: Could not reach Pay1: Network is unreachable', t)).toBe(down);
+    expect(plainSendProblem('The server cannot find api.pay1one.com: check the Pay1 address', t)).toBe(down);
+    expect(plainSendProblem('Secure (https) connection to Pay1 failed: handshake', t)).toBe(down);
+    expect(plainSendProblem('Not sent: Pay1 rejected the details sent. Pay1 said: "bad phone"', t)).toBe(
+      'Pay1 rejected the details sent. Pay1 said: "bad phone"',
+    );
+    expect(plainSendProblem(null, t)).toBe('');
   });
 
   it('offers "Send to Pay1 now" for a bill that is not at Pay1 yet', () => {
@@ -212,6 +233,25 @@ describe('Pay1LabPaymentStatus', () => {
     expect(screen.getByTestId('pay1-lab-tag')).toHaveTextContent('Pay1: not paid · ₦1,000.00');
     await userEvent.click(screen.getByTestId('pay1-lab-tag'));
     expect(mockShowModal).toHaveBeenCalledWith('pay1-bill-modal', expect.objectContaining({ bill: 'bill-uuid' }));
+  });
+
+  it('tags a test whose Pay1 payment was the wrong amount', () => {
+    mockOrderStatus.mockReturnValue({
+      statuses: [
+        bill({
+          total: 1000,
+          pay1Amount: 1000,
+          problemKind: 'AMOUNT_MISMATCH',
+          problem: 'Pay1 says COMPLETED for NGN 1.00 but the bill sent was NGN 1000.00: not marked paid, check it',
+        }),
+      ],
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+    } as never);
+    render(<Pay1LabPaymentStatus order={{ uuid: 'order-1' }} />);
+    expect(screen.getByTestId('pay1-lab-tag')).toHaveTextContent('Pay1: wrong amount');
+    expect(screen.getByTestId('pay1-lab-tag').className).toMatch(/tagProblem/);
   });
 
   it('shows nothing for tests of visits paid another way', () => {

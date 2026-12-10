@@ -120,3 +120,25 @@ export function reasonOf(error: unknown): string {
   const text = typeof body === 'string' ? body : body?.message;
   return String(text ?? e?.message ?? '').replace(/^\[|\]$/g, '');
 }
+
+/** Network and connection errors become one plain sentence; Pay1's own refusals are already plain and stay. */
+const UNREACHABLE =
+  /^(The server could not connect to Pay1|Could not reach Pay1|The server cannot find|Pay1 did not answer in time|Secure \(https\) connection to Pay1 failed)/i;
+export function plainSendProblem(problem: string | null | undefined, t: (key: string, fallback: string) => string) {
+  const text = (problem ?? '').replace(/^Not sent:\s*/i, '').trim();
+  if (UNREACHABLE.test(text)) {
+    return t('pay1Unreachable', 'MediHealth could not reach Pay1 just now (internet or Pay1 is down).');
+  }
+  return text;
+}
+
+/** The two amounts in the server's "Pay1 says COMPLETED for NGN x but the bill sent was NGN y" note, if it is one. */
+export function mismatchAmounts(problem: string | null | undefined): { paid: number; bill: number } | null {
+  const m = /COMPLETED for NGN ([\d.,]+) but the bill sent was NGN ([\d.,]+)/.exec(problem ?? '');
+  if (!m) {
+    return null;
+  }
+  const paid = Number(m[1].replace(/,/g, ''));
+  const bill = Number(m[2].replace(/,/g, ''));
+  return Number.isFinite(paid) && Number.isFinite(bill) ? { paid, bill } : null;
+}

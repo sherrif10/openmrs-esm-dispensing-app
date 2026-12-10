@@ -8,6 +8,8 @@ import { formatNaira } from '../medication-request/pharmacy-bill.resource';
 import {
   checkPay1Payment,
   isPay1Bill,
+  mismatchAmounts,
+  plainSendProblem,
   reasonOf,
   sendBillToPay1,
   type Pay1BillStatus,
@@ -26,6 +28,7 @@ export type Pay1View =
   | 'notSent'
   | 'failed'
   | 'waiting'
+  | 'mismatch'
   | 'paid'
   | 'paidCashier'
   | 'paidProblem'
@@ -47,7 +50,7 @@ export function pay1View(s: Pay1BillStatus | null | undefined): Pay1View {
   }
   switch (s.pay1Status) {
     case 'PENDING':
-      return 'waiting';
+      return s.problemKind === 'AMOUNT_MISMATCH' ? 'mismatch' : 'waiting';
     case 'EXPIRED':
       return 'expired';
     case 'FAILED':
@@ -93,12 +96,13 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
     context === 'lab'
       ? t('pay1LabAfter', 'Start the test when this shows Paid.')
       : t('pay1PharmacyAfter', 'Hand over the drugs when this shows Paid.');
-  const reason = (s.problem ?? '').replace(/^Not sent:\s*/i, '');
+  const reason = plainSendProblem(s.problem, t);
 
   const titles: Record<Exclude<Pay1View, 'hidden'>, string> = {
     notSent: t('pay1TitleNotSent', 'Not at Pay1 yet'),
     failed: t('pay1TitleFailed', 'Not sent to Pay1'),
     waiting: t('pay1TitleWaiting', 'Waiting for Pay1 payment'),
+    mismatch: t('pay1TitleMismatch', 'Wrong amount paid on Pay1'),
     paid: t('pay1TitlePaid', 'Paid via Pay1'),
     paidCashier: t('pay1TitlePaidCashier', 'Paid at the cashier'),
     paidProblem: t('pay1TitlePaidProblem', 'Paid via Pay1 — needs a check'),
@@ -121,6 +125,16 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
       'The patient pays at the {{phc}} Pay1 terminal with the bill number and phone below, or in the Pay1 app. {{after}}',
       { phc, after },
     ),
+    mismatch:
+      context === 'lab'
+        ? t(
+            'pay1HintMismatchLab',
+            'It is not marked paid. Do not start the test yet: ask your Officer-in-Charge to check it with Pay1.',
+          )
+        : t(
+            'pay1HintMismatch',
+            'It is not marked paid. Do not hand over the drugs yet: ask your Officer-in-Charge to check it with Pay1.',
+          ),
     paid: [
       s.datePaid ? formatWhen(s.datePaid) : null,
       s.paymentMethod,
@@ -137,7 +151,7 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
     ),
   };
 
-  const showNumber = view === 'waiting' || view === 'expired' || view === 'paidProblem';
+  const showNumber = view === 'waiting' || view === 'mismatch' || view === 'expired' || view === 'paidProblem';
   const lastChecked = s.dateLastChecked ? formatWhen(s.dateLastChecked) : null;
 
   const send = async () => {
@@ -150,7 +164,7 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
           kind: 'error',
           isLowContrast: true,
           title: t('pay1SendFailed', 'Pay1 did not take the bill'),
-          subtitle: (sent.lastError ?? '').replace(/^Not sent:\s*/i, ''),
+          subtitle: plainSendProblem(sent.lastError, t),
         });
       } else {
         showSnackbar({
@@ -191,19 +205,17 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
     }
   };
 
+  const mismatch = view === 'mismatch' ? mismatchAmounts(s.problem) : null;
   let alert: React.ReactNode = null;
   if (view === 'failed' && reason) {
     alert = reason;
-  } else if (view === 'waiting' && s.problemKind === 'AMOUNT_MISMATCH') {
-    alert = (
-      <>
-        {t(
-          'pay1AmountMismatch',
-          'Pay1 reports a payment that does not match this bill, so it is not marked paid. Ask your Officer-in-Charge to check it.',
-        )}
-        <span className={styles.detail}>{s.problem}</span>
-      </>
-    );
+  } else if (view === 'mismatch') {
+    alert = mismatch
+      ? t('pay1MismatchAmounts', 'Paid on Pay1: {{paid}} · Bill: {{bill}}', {
+          paid: formatNaira(mismatch.paid),
+          bill: formatNaira(mismatch.bill),
+        })
+      : s.problem;
   } else if (view === 'waiting' && s.problemKind === 'OTHER') {
     alert = s.problem;
   } else if (view === 'paidCashier' && s.pay1Status === 'PENDING') {
@@ -294,7 +306,7 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
                   : t('pay1SendNow', 'Send to Pay1 now')}
             </Button>
           )}
-          {lastChecked && view === 'waiting' && (
+          {lastChecked && (view === 'waiting' || view === 'mismatch') && (
             <span className={styles.checked}>{t('pay1LastChecked', 'Checked {{when}}', { when: lastChecked })}</span>
           )}
         </div>
