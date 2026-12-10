@@ -5,11 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { showModal } from '@openmrs/esm-framework';
 import Pay1BillCard, { pay1View } from './pay1-bill-card.component';
 import Pay1LabPaymentStatus from './pay1-lab-status.component';
+import Pay1PaymentStatus from '../prescriptions/pay1-payment-status.component';
 import { slipHtml } from './pay1-slip';
 import {
   checkPay1Payment,
   sendBillToPay1,
   usePay1OrderStatus,
+  usePay1Status,
   type Pay1BillStatus,
 } from '../medication-request/pay1-status.resource';
 
@@ -27,13 +29,21 @@ vi.mock('../medication-request/pay1-status.resource', async (importOriginal) => 
     sendBillToPay1: vi.fn(),
     checkPay1Payment: vi.fn(),
     usePay1OrderStatus: vi.fn(),
+    usePay1Status: vi.fn(),
   };
+});
+
+const mockMutateAll = vi.fn();
+vi.mock('swr', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('swr')>();
+  return { ...actual, useSWRConfig: () => ({ mutate: mockMutateAll }) };
 });
 
 const mockSend = vi.mocked(sendBillToPay1);
 const mockCheck = vi.mocked(checkPay1Payment);
 const mockOrderStatus = vi.mocked(usePay1OrderStatus);
 const mockShowModal = vi.mocked(showModal);
+const mockUsePay1Status = vi.mocked(usePay1Status);
 
 const t = ((key: string, fallback: string, values?: Record<string, unknown>) =>
   String(fallback).replace(/{{\s*(\w+)\s*}}/g, (_, k) => String(values?.[k] ?? ''))) as never;
@@ -213,5 +223,26 @@ describe('Pay1LabPaymentStatus', () => {
     } as never);
     const { container } = render(<Pay1LabPaymentStatus order={{ uuid: 'order-1' }} />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('Pay1PaymentStatus (prescription)', () => {
+  it('reloads the drug prices when the bill turns paid, so Dispense Drugs unlocks with the card', () => {
+    mockMutateAll.mockReset();
+    mockUsePay1Status.mockReturnValue({ status: bill(), error: undefined, isLoading: false, mutate: vi.fn() } as never);
+    const { rerender } = render(<Pay1PaymentStatus receiptNumber="0042-7" />);
+    expect(mockMutateAll).not.toHaveBeenCalled();
+    mockUsePay1Status.mockReturnValue({
+      status: bill({ billStatus: 'PAID', pay1Status: 'COMPLETED' }),
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+    } as never);
+    rerender(<Pay1PaymentStatus receiptNumber="0042-7" />);
+    expect(screen.getByTestId('pay1-status')).toHaveTextContent('Paid via Pay1');
+    expect(mockMutateAll).toHaveBeenCalledTimes(1);
+    const matches = mockMutateAll.mock.calls[0][0] as (key: unknown) => boolean;
+    expect(matches('/openmrs/ws/rest/v1/billing/api/pharmacy-bill?encounter=e1')).toBe(true);
+    expect(matches('/openmrs/ws/rest/v1/billing/api/pay1/status?bill=0042-7')).toBe(false);
   });
 });
