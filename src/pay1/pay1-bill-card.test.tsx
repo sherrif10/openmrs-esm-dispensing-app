@@ -1,0 +1,217 @@
+import React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { showModal } from '@openmrs/esm-framework';
+import Pay1BillCard, { pay1View } from './pay1-bill-card.component';
+import Pay1LabPaymentStatus from './pay1-lab-status.component';
+import { slipHtml } from './pay1-slip';
+import {
+  checkPay1Payment,
+  sendBillToPay1,
+  usePay1OrderStatus,
+  type Pay1BillStatus,
+} from '../medication-request/pay1-status.resource';
+
+// the shared react-i18next mock does not fill in {{values}}; these screens show them, so fill them in here
+vi.mock('react-i18next', () => {
+  const t = (key: string, fallback?: unknown, values?: Record<string, unknown>) =>
+    typeof fallback === 'string' ? fallback.replace(/{{\s*(\w+)\s*}}/g, (_, k) => String(values?.[k] ?? '')) : key;
+  return { useTranslation: () => ({ t, i18n: {} }) };
+});
+
+vi.mock('../medication-request/pay1-status.resource', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../medication-request/pay1-status.resource')>();
+  return {
+    ...actual,
+    sendBillToPay1: vi.fn(),
+    checkPay1Payment: vi.fn(),
+    usePay1OrderStatus: vi.fn(),
+  };
+});
+
+const mockSend = vi.mocked(sendBillToPay1);
+const mockCheck = vi.mocked(checkPay1Payment);
+const mockOrderStatus = vi.mocked(usePay1OrderStatus);
+const mockShowModal = vi.mocked(showModal);
+
+const t = ((key: string, fallback: string, values?: Record<string, unknown>) =>
+  String(fallback).replace(/{{\s*(\w+)\s*}}/g, (_, k) => String(values?.[k] ?? ''))) as never;
+
+const bill = (overrides: Partial<Pay1BillStatus> = {}): Pay1BillStatus => ({
+  bill: 'bill-uuid',
+  receiptNumber: '0042-7',
+  billStatus: 'PENDING',
+  total: 2400,
+  patientName: 'Ada Obi',
+  patientId: '1000ABC',
+  patientPhone: '08031234567',
+  phoneIsNextOfKin: false,
+  phc: 'Alafara PHC',
+  visitPaymentMethod: 'Pay1',
+  pay1Visit: true,
+  invoice: 'inv-uuid',
+  pay1Status: 'PENDING',
+  pay1InvoiceId: 'MH-0042-7',
+  pay1Reference: 'P1REF9',
+  pay1Amount: 2400,
+  dateSent: '2026-12-10T09:00:00.000+0100',
+  expiresOn: '2026-12-17T09:00:00.000+0100',
+  dateLastChecked: '2026-12-10T09:05:00.000+0100',
+  attempts: 1,
+  datePaid: null,
+  paymentMethod: null,
+  paymentReference: null,
+  problem: null,
+  problemKind: null,
+  autoSend: true,
+  canSend: false,
+  canCheck: true,
+  items: [{ name: 'Paracetamol 500mg', quantity: 10, total: 2400, order: 'o1' }],
+  ...overrides,
+});
+
+describe('pay1View', () => {
+  it('names every state of a Pay1 bill, and hides other bills', () => {
+    expect(pay1View(bill())).toBe('waiting');
+    expect(pay1View(bill({ pay1Status: 'EXPIRED' }))).toBe('expired');
+    expect(pay1View(bill({ pay1Status: 'FAILED' }))).toBe('failed');
+    expect(pay1View(bill({ pay1Status: null, invoice: null }))).toBe('notSent');
+    expect(pay1View(bill({ pay1Status: 'COMPLETED', billStatus: 'PAID' }))).toBe('paid');
+    expect(pay1View(bill({ pay1Status: 'COMPLETED', billStatus: 'PAID', problem: 'double payment' }))).toBe(
+      'paidProblem',
+    );
+    expect(pay1View(bill({ billStatus: 'PAID' }))).toBe('paidCashier');
+    expect(pay1View(bill({ pay1Status: 'REVERSED' }))).toBe('reversed');
+    expect(pay1View(bill({ pay1Visit: false, visitPaymentMethod: 'Cash', pay1Status: null }))).toBe('hidden');
+    expect(pay1View(bill({ billVoided: true }))).toBe('hidden');
+  });
+});
+
+describe('Pay1BillCard', () => {
+  beforeEach(() => {
+    mockSend.mockReset();
+    mockCheck.mockReset();
+  });
+
+  it('shows what the terminal needs while waiting: bill number, amount, phone, slip and check', () => {
+    render(<Pay1BillCard status={bill()} />);
+    expect(screen.getByTestId('pay1-status')).toHaveTextContent('Waiting for Pay1 payment');
+    expect(screen.getByTestId('pay1-bill-number')).toHaveTextContent('MH-0042-7');
+    expect(screen.getByTestId('pay1-amount')).toHaveTextContent('₦2,400.00');
+    expect(screen.getByText(/Alafara PHC Pay1 terminal/)).toBeInTheDocument();
+    expect(screen.getByTestId('pay1-phone')).toHaveTextContent('08031234567');
+    expect(screen.getByTestId('pay1-patient')).toHaveTextContent('Ada Obi · 1000ABC');
+    expect(screen.getByRole('button', { name: /Print slip/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Check payment now/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send/ })).not.toBeInTheDocument();
+  });
+
+  it('says an expired bill is expired (not "not sent") and sends the patient to the cashier', () => {
+    render(<Pay1BillCard status={bill({ pay1Status: 'EXPIRED', problemKind: 'EXPIRED' })} />);
+    expect(screen.getByTestId('pay1-status')).toHaveTextContent('Pay1 bill expired');
+    expect(screen.getByText(/pay at the cashier/)).toBeInTheDocument();
+    expect(screen.queryByText(/not sent/i)).not.toBeInTheDocument();
+  });
+
+  it('shows a payment of the wrong amount instead of hiding it under "waiting"', () => {
+    render(
+      <Pay1BillCard
+        status={bill({
+          problemKind: 'AMOUNT_MISMATCH',
+          problem: 'Pay1 says COMPLETED for NGN 2000 but the bill sent was NGN 2400: not marked paid, check it',
+        })}
+      />,
+    );
+    expect(screen.getByTestId('pay1-problem')).toHaveTextContent('does not match this bill');
+    expect(screen.getByTestId('pay1-problem')).toHaveTextContent('NGN 2000');
+  });
+
+  it('lets the pharmacist send a failed bill again', async () => {
+    const onChanged = vi.fn();
+    mockSend.mockResolvedValue({ data: { status: 'PENDING', invoiceId: 'MH-0042-7' } } as never);
+    render(
+      <Pay1BillCard
+        status={bill({
+          pay1Status: 'FAILED',
+          problemKind: 'NOT_SENT',
+          problem: 'Not sent: Pay1 did not answer in time',
+          canSend: true,
+          canCheck: false,
+        })}
+        onChanged={onChanged}
+      />,
+    );
+    expect(screen.getByTestId('pay1-status')).toHaveTextContent('Not sent to Pay1');
+    expect(screen.getByTestId('pay1-problem')).toHaveTextContent(/^Pay1 did not answer in time$/);
+    await userEvent.click(screen.getByRole('button', { name: /Send again/ }));
+    expect(mockSend).toHaveBeenCalledWith('bill-uuid');
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('offers "Send to Pay1 now" for a bill that is not at Pay1 yet', () => {
+    render(<Pay1BillCard status={bill({ pay1Status: null, invoice: null, canSend: true, canCheck: false })} />);
+    expect(screen.getByTestId('pay1-status')).toHaveTextContent('Not at Pay1 yet');
+    expect(screen.getByRole('button', { name: /Send to Pay1 now/ })).toBeInTheDocument();
+  });
+
+  it('asks Pay1 at once with "Check payment now"', async () => {
+    const onChanged = vi.fn();
+    mockCheck.mockResolvedValue({ data: { status: 'COMPLETED' } } as never);
+    render(<Pay1BillCard status={bill()} onChanged={onChanged} />);
+    await userEvent.click(screen.getByRole('button', { name: /Check payment now/ }));
+    expect(mockCheck).toHaveBeenCalledWith('inv-uuid');
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('warns when a bill paid at the cashier is still open on Pay1', () => {
+    render(<Pay1BillCard status={bill({ billStatus: 'PAID' })} />);
+    expect(screen.getByTestId('pay1-status')).toHaveTextContent('Paid at the cashier');
+    expect(screen.getByTestId('pay1-problem')).toHaveTextContent('MH-0042-7 is still open');
+  });
+
+  it('shows nothing for a bill of a visit paid another way', () => {
+    const { container } = render(
+      <Pay1BillCard status={bill({ pay1Visit: false, visitPaymentMethod: 'Cash', pay1Status: null })} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('Pay1 slip', () => {
+  it('carries the bill number, amount, phone and PHC, and escapes names', () => {
+    const html = slipHtml(bill({ patientName: 'Ada <b>Obi</b>' }), t, new Date(Date.UTC(2026, 11, 10, 9, 0)));
+    expect(html).toContain('MH-0042-7');
+    expect(html).toContain('₦2,400.00');
+    expect(html).toContain('08031234567');
+    expect(html).toContain('Pay at the Alafara PHC Pay1 terminal');
+    expect(html).toContain('Ada &lt;b&gt;Obi&lt;/b&gt;');
+    expect(html).not.toContain('<b>Obi</b>');
+  });
+});
+
+describe('Pay1LabPaymentStatus', () => {
+  it('tags an unpaid test of a Pay1 visit and opens the bill card', async () => {
+    mockOrderStatus.mockReturnValue({
+      statuses: [bill({ total: 1000, pay1Amount: 1000 })],
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+    } as never);
+    render(<Pay1LabPaymentStatus order={{ uuid: 'order-1' }} />);
+    expect(screen.getByTestId('pay1-lab-tag')).toHaveTextContent('Pay1: not paid · ₦1,000.00');
+    await userEvent.click(screen.getByTestId('pay1-lab-tag'));
+    expect(mockShowModal).toHaveBeenCalledWith('pay1-bill-modal', expect.objectContaining({ bill: 'bill-uuid' }));
+  });
+
+  it('shows nothing for tests of visits paid another way', () => {
+    mockOrderStatus.mockReturnValue({
+      statuses: [bill({ pay1Visit: false, visitPaymentMethod: 'Cash', pay1Status: null })],
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+    } as never);
+    const { container } = render(<Pay1LabPaymentStatus order={{ uuid: 'order-1' }} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});

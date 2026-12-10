@@ -108,13 +108,37 @@ const BulkActions: React.FC<BulkActionsProps> = ({
     }
     try {
       const { data } = await generatePharmacyBill(encounterUuid, toBill, quantities);
-      showSnackbar({
-        kind: 'success',
-        title: t('billSentToPay1', 'Bill {{receipt}} goes to Pay1', { receipt: data?.receiptNumber }),
-        subtitle: t('dispenseAfterPay1', '{{total}} — hand over the drugs after the patient has paid.', {
-          total: formatNaira(data?.total),
-        }),
-      });
+      const pay1 = data?.pay1;
+      if (pay1?.status === 'PENDING') {
+        // sent straight away: the patient can pay at the terminal now
+        showSnackbar({
+          kind: 'success',
+          title: t('billAtPay1', 'Sent to Pay1: bill {{id}}', { id: pay1.invoiceId }),
+          subtitle: t(
+            'payAtTerminal',
+            '{{total}} — the patient pays at the Pay1 terminal. Dispense when it shows Paid.',
+            {
+              total: formatNaira(pay1.amount ?? data?.total),
+            },
+          ),
+        });
+      } else if (pay1?.status === 'FAILED') {
+        showSnackbar({
+          kind: 'warning',
+          title: t('billNotAtPay1', 'Bill {{receipt}} created, not at Pay1 yet', { receipt: data?.receiptNumber }),
+          subtitle: t('billRetrying', '{{problem}} MediHealth tries again by itself.', {
+            problem: (pay1.problem ?? '').replace(/^Not sent:\s*/i, ''),
+          }),
+        });
+      } else {
+        showSnackbar({
+          kind: 'success',
+          title: t('billSentToPay1', 'Bill {{receipt}} goes to Pay1', { receipt: data?.receiptNumber }),
+          subtitle: t('dispenseAfterPay1', '{{total}} — hand over the drugs after the patient has paid.', {
+            total: formatNaira(data?.total),
+          }),
+        });
+      }
     } catch (error) {
       showSnackbar({
         kind: 'error',
