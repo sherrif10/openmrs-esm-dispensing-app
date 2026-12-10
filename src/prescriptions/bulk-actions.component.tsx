@@ -27,6 +27,7 @@ import {
   unbilledOrders,
 } from '../medication-request/pharmacy-bill.resource';
 import styles from './bulk-actions.scss';
+import { plainSendProblem } from '../medication-request/pay1-status.resource';
 
 interface BulkActionsProps {
   encounterUuid: string;
@@ -108,13 +109,37 @@ const BulkActions: React.FC<BulkActionsProps> = ({
     }
     try {
       const { data } = await generatePharmacyBill(encounterUuid, toBill, quantities);
-      showSnackbar({
-        kind: 'success',
-        title: t('billSentToPay1', 'Bill {{receipt}} goes to Pay1', { receipt: data?.receiptNumber }),
-        subtitle: t('dispenseAfterPay1', '{{total}} — hand over the drugs after the patient has paid.', {
-          total: formatNaira(data?.total),
-        }),
-      });
+      const pay1 = data?.pay1;
+      if (pay1?.status === 'PENDING') {
+        // sent straight away: the patient can pay at the terminal now
+        showSnackbar({
+          kind: 'success',
+          title: t('billAtPay1', 'Sent to Pay1: bill {{id}}', { id: pay1.invoiceId }),
+          subtitle: t(
+            'payAtTerminal',
+            '{{total}} — the patient pays at the Pay1 terminal. Dispense when it shows Paid.',
+            {
+              total: formatNaira(pay1.amount ?? data?.total),
+            },
+          ),
+        });
+      } else if (pay1?.status === 'FAILED') {
+        showSnackbar({
+          kind: 'warning',
+          title: t('billNotAtPay1', 'Bill {{receipt}} created, not at Pay1 yet', { receipt: data?.receiptNumber }),
+          subtitle: t('billRetrying', '{{problem}} MediHealth tries again by itself.', {
+            problem: plainSendProblem(pay1.problem, t),
+          }),
+        });
+      } else {
+        showSnackbar({
+          kind: 'success',
+          title: t('billSentToPay1', 'Bill {{receipt}} goes to Pay1', { receipt: data?.receiptNumber }),
+          subtitle: t('dispenseAfterPay1', '{{total}} — hand over the drugs after the patient has paid.', {
+            total: formatNaira(data?.total),
+          }),
+        });
+      }
     } catch (error) {
       showSnackbar({
         kind: 'error',
@@ -232,14 +257,17 @@ const BulkActions: React.FC<BulkActionsProps> = ({
           lowContrast
           hideCloseButton
           data-testid="pay1-dispense-locked"
-          title={t('pay1DispenseLocked', 'Waiting for Pay1 payment')}
+          title={t('pay1DispenseLockedTitle', 'Not paid yet')}
           subtitle={
             pickedUnbilled.length > 0
               ? t(
                   'pay1CreateBillFirst',
                   'Pay1 visit: create the Pay1 bill, then hand over the drugs once the patient has paid.',
                 )
-              : t('pay1DispenseUnlocks', 'Pay1 visit: Dispense Drugs unlocks by itself when the patient has paid.')
+              : t(
+                  'pay1DispenseUnlocksOncePaid',
+                  'Pay1 visit: Dispense Drugs unlocks by itself once the bill is paid (see the Pay1 card above).',
+                )
           }
         />
       )}

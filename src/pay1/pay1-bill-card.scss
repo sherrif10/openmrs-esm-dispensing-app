@@ -1,0 +1,210 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.card {
+  margin: 0 0 layout.$spacing-05;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border: 1px solid colors.$gray-20;
+  border-left-width: 4px;
+  border-radius: 4px;
+  background: colors.$gray-10;
+  color: colors.$gray-100;
+}
+
+.waiting {
+  border-color: colors.$yellow-30;
+  background: colors.$yellow-10;
+}
+
+.paid {
+  border-color: colors.$green-40;
+  background: colors.$green-10;
+}
+
+.problem {
+  border-color: colors.$red-50;
+  background: colors.$red-10;
+}
+
+.idle {
+  border-color: colors.$blue-50;
+  background: colors.$blue-10;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: layout.$spacing-03 layout.$spacing-04;
+}
+
+.icon {
+  flex: none;
+  display: inline-flex;
+  margin-top: 2px;
+
+  .waiting & {
+    color: colors.$yellow-60;
+  }
+
+  .paid & {
+    color: colors.$green-60;
+  }
+
+  .problem & {
+    color: colors.$red-60;
+  }
+
+  .idle & {
+    color: colors.$blue-60;
+  }
+}
+
+.headline {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.title {
+  @include type.type-style('heading-compact-02');
+  margin: 0;
+}
+
+.hint {
+  @include type.type-style('body-compact-01');
+  margin: layout.$spacing-01 0 0;
+  color: colors.$gray-80;
+}
+
+.amount {
+  @include type.type-style('heading-03');
+  white-space: nowrap;
+}
+
+.number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 layout.$spacing-04;
+  margin: layout.$spacing-04 0 0;
+}
+
+.label {
+  @include type.type-style('label-01');
+  flex-basis: 100%;
+  color: colors.$gray-70;
+  text-transform: uppercase;
+  letter-spacing: 0.32px;
+}
+
+.billNumber {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.reference {
+  @include type.type-style('label-01');
+  color: colors.$gray-70;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: layout.$spacing-02 layout.$spacing-05;
+  margin: layout.$spacing-04 0 0;
+
+  dt {
+    @include type.type-style('body-compact-01');
+    color: colors.$gray-70;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.alert {
+  @include type.type-style('body-compact-01');
+  margin: layout.$spacing-04 0 0;
+  padding: layout.$spacing-03 layout.$spacing-04;
+  border-left: 3px solid colors.$red-60;
+  background: colors.$white;
+}
+
+.detail {
+  @include type.type-style('label-01');
+  display: block;
+  margin-top: layout.$spacing-02;
+  color: colors.$gray-70;
+}
+
+.note {
+  @include type.type-style('label-01');
+  margin: layout.$spacing-03 0 0;
+  color: colors.$gray-70;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03;
+  margin-top: layout.$spacing-04;
+}
+
+.checked {
+  @include type.type-style('label-01');
+  margin-left: auto;
+  color: colors.$gray-70;
+}
+
+// lab: one small status tag per test row; opens the card
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+  min-height: 1.5rem;
+  padding: 0 layout.$spacing-03;
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus {
+    outline: 2px solid colors.$blue-60;
+    outline-offset: 1px;
+  }
+}
+
+.tagPaid {
+  border-color: colors.$green-40;
+  background: colors.$green-10;
+  color: colors.$green-70;
+}
+
+.tagWaiting {
+  border-color: colors.$yellow-30;
+  background: colors.$yellow-10;
+  color: colors.$gray-100;
+}
+
+.tagProblem {
+  border-color: colors.$red-40;
+  background: colors.$red-10;
+  color: colors.$red-70;
+}
+
+.tagIdle {
+  border-color: colors.$blue-40;
+  background: colors.$blue-10;
+  color: colors.$blue-70;
+}
