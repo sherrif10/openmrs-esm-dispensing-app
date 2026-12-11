@@ -11,7 +11,8 @@ const TAG = { paid: styles.tagPaid, waiting: styles.tagWaiting, problem: styles.
 
 /**
  * MediHealth Pay1 (terminal flow), Laboratory > Tests ordered: one small tag per test of a Pay1 visit
- * ("Paid", "Pay1: not paid ₦1,000", ...). Clicking it opens the bill card: Pay1 bill number, slip, check
+ * ("Paid", "Pay1: not paid ₦1,000", ...). The tests ordered together share one bill (gap H), so the tag
+ * says how many tests the amount covers ("Pay1: not paid ₦1,600 · 2 tests"). Clicking it opens the bill card: Pay1 bill number, slip, check
  * and send. Shows nothing for tests of visits paid another way or with nothing to pay. The test can be
  * picked only once the bill is paid (enforced by the server).
  */
@@ -24,13 +25,21 @@ const Pay1LabPaymentStatus: React.FC<{ order?: { uuid?: string } }> = ({ order }
   }
   const view = pay1View(status);
   const amount = formatNaira(status.pay1Amount ?? status.total);
+  // the visit's tests share one bill: say the amount covers them all
+  const count = status.items?.length ?? 0;
   const label = {
     paid: t('pay1TagPaid', 'Paid'),
     paidCashier: t('pay1TagPaid', 'Paid'),
     paidProblem: t('pay1TagPaidCheck', 'Paid · check'),
-    waiting: t('pay1TagWaiting', 'Pay1: not paid · {{amount}}', { amount }),
+    waiting:
+      count > 1
+        ? t('pay1TagWaitingTests', 'Pay1: not paid · {{amount}} · {{count}} tests', { amount, count })
+        : t('pay1TagWaiting', 'Pay1: not paid · {{amount}}', { amount }),
     mismatch: t('pay1TagMismatch', 'Pay1: wrong amount'),
-    notSent: t('pay1TagNotSent', 'Pay1: not sent yet · {{amount}}', { amount }),
+    notSent:
+      count > 1
+        ? t('pay1TagNotSentTests', 'Pay1: not sent yet · {{amount}} · {{count}} tests', { amount, count })
+        : t('pay1TagNotSent', 'Pay1: not sent yet · {{amount}}', { amount }),
     failed: t('pay1TagFailed', 'Pay1: not sent'),
     expired: t('pay1TagExpired', 'Pay1: expired'),
     reversed: t('pay1TagReversed', 'Pay1: reversed'),
@@ -39,6 +48,7 @@ const Pay1LabPaymentStatus: React.FC<{ order?: { uuid?: string } }> = ({ order }
   const open = () => {
     const dispose = showModal('pay1-bill-modal', {
       bill: status.bill,
+      order: order?.uuid,
       context: 'lab',
       closeModal: () => dispose(),
     });
