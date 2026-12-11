@@ -164,6 +164,65 @@
   color: colors.$gray-70;
 }
 
+// lab (gap H): the tests that share the bill
+.items {
+  margin: layout.$spacing-04 0 0;
+
+  ul {
+    margin: layout.$spacing-02 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    @include type.type-style('body-compact-01');
+    display: flex;
+    align-items: baseline;
+    gap: layout.$spacing-03;
+    padding: layout.$spacing-02 0;
+    border-bottom: 1px solid colors.$gray-20;
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+}
+
+.itemName {
+  flex: 1;
+}
+
+.thisTest {
+  color: colors.$gray-70;
+}
+
+.itemAmount {
+  white-space: nowrap;
+}
+
+.itemStopped .itemName,
+.itemStopped .itemAmount {
+  color: colors.$gray-60;
+  text-decoration: line-through;
+}
+
+.stoppedTag {
+  @include type.type-style('label-01');
+  padding: 0 layout.$spacing-02;
+  border-radius: 2px;
+  background: colors.$red-10;
+  color: colors.$red-70;
+  white-space: nowrap;
+}
+
+.warn {
+  @include type.type-style('body-compact-01');
+  margin: layout.$spacing-04 0 0;
+  padding: layout.$spacing-03 layout.$spacing-04;
+  border-left: 3px solid colors.$yellow-30;
+  background: colors.$white;
+}
+
 // lab: one small status tag per test row; opens the card
 .tag {
   display: inline-flex;

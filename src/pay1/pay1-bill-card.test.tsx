@@ -201,6 +201,69 @@ describe('Pay1BillCard', () => {
     expect(screen.getByTestId('pay1-problem')).toHaveTextContent('MH-0042-7 is still open');
   });
 
+  it('lists the tests sharing a lab bill and marks the one the card was opened from', () => {
+    render(
+      <Pay1BillCard
+        context="lab"
+        order="order-2"
+        status={bill({
+          total: 1600,
+          pay1Amount: 1600,
+          items: [
+            { name: 'Random Blood Sugar', quantity: 1, total: 1000, order: 'order-1' },
+            { name: 'Malaria RDT', quantity: 1, total: 600, order: 'order-2' },
+          ],
+        })}
+      />,
+    );
+    const items = screen.getAllByTestId('pay1-item');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Random Blood Sugar');
+    expect(items[0]).not.toHaveTextContent('(this test)');
+    expect(items[1]).toHaveTextContent('Malaria RDT (this test)');
+    expect(items[1]).toHaveTextContent('₦600.00');
+    expect(screen.getByTestId('pay1-amount')).toHaveTextContent('₦1,600.00');
+    expect(screen.queryByTestId('pay1-stopped-note')).not.toBeInTheDocument();
+  });
+
+  it('flags a test rejected after the bill reached Pay1 and points to a refund', () => {
+    render(
+      <Pay1BillCard
+        context="lab"
+        status={bill({
+          total: 1600,
+          pay1Amount: 1600,
+          items: [
+            { name: 'Random Blood Sugar', quantity: 1, total: 1000, order: 'order-1' },
+            { name: 'Malaria RDT', quantity: 1, total: 600, order: 'order-2', stopped: 'REJECTED' },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getAllByTestId('pay1-item')[1]).toHaveTextContent('Rejected by the lab');
+    expect(screen.getByTestId('pay1-stopped-note')).toHaveTextContent(
+      'Malaria RDT will not be done, but a bill at Pay1 cannot be changed',
+    );
+    expect(screen.getByTestId('pay1-stopped-note')).toHaveTextContent('refund');
+  });
+
+  it('keeps a one-test lab bill and the pharmacy card free of the list', () => {
+    const { unmount } = render(<Pay1BillCard context="lab" status={bill()} />);
+    expect(screen.queryByTestId('pay1-items')).not.toBeInTheDocument();
+    unmount();
+    render(
+      <Pay1BillCard
+        status={bill({
+          items: [
+            { name: 'Paracetamol 500mg', quantity: 10, total: 1200, order: 'o1' },
+            { name: 'Amoxicillin 500mg', quantity: 15, total: 1200, order: 'o2' },
+          ],
+        })}
+      />,
+    );
+    expect(screen.queryByTestId('pay1-items')).not.toBeInTheDocument();
+  });
+
   it('shows nothing for a bill of a visit paid another way', () => {
     const { container } = render(
       <Pay1BillCard status={bill({ pay1Visit: false, visitPaymentMethod: 'Cash', pay1Status: null })} />,
@@ -252,6 +315,55 @@ describe('Pay1LabPaymentStatus', () => {
     render(<Pay1LabPaymentStatus order={{ uuid: 'order-1' }} />);
     expect(screen.getByTestId('pay1-lab-tag')).toHaveTextContent('Pay1: wrong amount');
     expect(screen.getByTestId('pay1-lab-tag').className).toMatch(/tagProblem/);
+  });
+
+  it('says how many tests one bill covers, and tells the card which test was clicked', async () => {
+    mockOrderStatus.mockReturnValue({
+      statuses: [
+        bill({
+          total: 1600,
+          pay1Amount: 1600,
+          items: [
+            { name: 'Random Blood Sugar', quantity: 1, total: 1000, order: 'order-1' },
+            { name: 'Malaria RDT', quantity: 1, total: 600, order: 'order-2' },
+          ],
+        }),
+      ],
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+    } as never);
+    render(<Pay1LabPaymentStatus order={{ uuid: 'order-1' }} />);
+    expect(screen.getByTestId('pay1-lab-tag')).toHaveTextContent('Pay1: not paid · ₦1,600.00 · 2 tests');
+    await userEvent.click(screen.getByTestId('pay1-lab-tag'));
+    expect(mockShowModal).toHaveBeenCalledWith(
+      'pay1-bill-modal',
+      expect.objectContaining({ bill: 'bill-uuid', order: 'order-1', context: 'lab' }),
+    );
+  });
+
+  it('counts the tests on a bill not sent yet too', () => {
+    mockOrderStatus.mockReturnValue({
+      statuses: [
+        bill({
+          pay1Status: null,
+          pay1InvoiceId: null,
+          invoice: null,
+          total: 3600,
+          pay1Amount: null,
+          items: [
+            { name: 'Random Blood Sugar', quantity: 1, total: 1000, order: 'order-1' },
+            { name: 'Malaria RDT', quantity: 1, total: 600, order: 'order-2' },
+            { name: 'Widal', quantity: 1, total: 2000, order: 'order-3' },
+          ],
+        }),
+      ],
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+    } as never);
+    render(<Pay1LabPaymentStatus order={{ uuid: 'order-3' }} />);
+    expect(screen.getByTestId('pay1-lab-tag')).toHaveTextContent('Pay1: not sent yet · ₦3,600.00 · 3 tests');
   });
 
   it('shows nothing for tests of visits paid another way', () => {

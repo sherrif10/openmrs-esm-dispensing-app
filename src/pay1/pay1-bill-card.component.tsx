@@ -79,9 +79,11 @@ interface Pay1BillCardProps {
   context?: 'pharmacy' | 'lab';
   /** called after a send or a check, to reload the status */
   onChanged?: () => void;
+  /** lab: the test the card was opened from, marked in the list of tests on the bill */
+  order?: string;
 }
 
-const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharmacy', onChanged }) => {
+const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharmacy', onChanged, order }) => {
   const { t } = useTranslation();
   const [busy, setBusy] = useState<'' | 'send' | 'check'>('');
   const view = pay1View(s);
@@ -205,6 +207,16 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
     }
   };
 
+  // lab (gap H): the visit's tests share one bill; list them when there is more than one, or one will not be done
+  const items = s.items ?? [];
+  const stoppedItems = items.filter((i) => i.stopped);
+  const showItems = context === 'lab' && (items.length > 1 || stoppedItems.length > 0);
+  const stoppedLabels: Record<string, string> = {
+    REJECTED: t('pay1ItemRejected', 'Rejected by the lab'),
+    STOPPED: t('pay1ItemStopped', 'Stopped'),
+    VOIDED: t('pay1ItemVoided', 'Cancelled'),
+  };
+
   const mismatch = view === 'mismatch' ? mismatchAmounts(s.problem) : null;
   let alert: React.ReactNode = null;
   if (view === 'failed' && reason) {
@@ -273,6 +285,35 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
           </>
         ) : null}
       </dl>
+
+      {showItems && (
+        <div className={styles.items} data-testid="pay1-items">
+          <span className={styles.label}>{t('pay1TestsOnBill', 'Tests on this bill')}</span>
+          <ul>
+            {items.map((i, n) => (
+              <li key={i.order ?? n} className={classNames(i.stopped && styles.itemStopped)} data-testid="pay1-item">
+                <span className={styles.itemName}>
+                  {i.name}
+                  {order && i.order === order && (
+                    <span className={styles.thisTest}> {t('pay1ThisTest', '(this test)')}</span>
+                  )}
+                </span>
+                {i.stopped && <span className={styles.stoppedTag}>{stoppedLabels[i.stopped] ?? i.stopped}</span>}
+                <span className={styles.itemAmount}>{formatNaira(i.total)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {context === 'lab' && stoppedItems.length > 0 && (
+        <p className={styles.warn} data-testid="pay1-stopped-note">
+          {t(
+            'pay1StoppedOnBill',
+            '{{tests}} will not be done, but a bill at Pay1 cannot be changed, so it stays on this bill. Ask your Officer-in-Charge about a refund for it.',
+            { tests: stoppedItems.map((i) => i.name).join(', ') },
+          )}
+        </p>
+      )}
 
       {alert && (
         <p className={styles.alert} data-testid="pay1-problem">
