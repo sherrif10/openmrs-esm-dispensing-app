@@ -97,6 +97,13 @@ describe('pay1View', () => {
     expect(pay1View(bill({ pay1Visit: false, visitPaymentMethod: 'Cash', pay1Status: null }))).toBe('hidden');
     expect(pay1View(bill({ billVoided: true }))).toBe('hidden');
   });
+
+  it('hides a bill with nothing to pay (every line NGN 0), unless it was paid or reversed', () => {
+    expect(pay1View(bill({ total: 0, pay1Status: 'FAILED', problem: 'Nothing to pay on Pay1' }))).toBe('hidden');
+    expect(pay1View(bill({ total: 0, pay1Status: null, invoice: null }))).toBe('hidden');
+    expect(pay1View(bill({ total: 0, pay1Status: 'COMPLETED', billStatus: 'PAID' }))).toBe('paid');
+    expect(pay1View(bill({ total: 0, pay1Status: 'REVERSED' }))).toBe('reversed');
+  });
 });
 
 describe('Pay1BillCard', () => {
@@ -178,6 +185,18 @@ describe('Pay1BillCard', () => {
       'Pay1 rejected the details sent. Pay1 said: "bad phone"',
     );
     expect(plainSendProblem(null, t)).toBe('');
+  });
+
+  it('says plainly when the PHC is not set up for Pay1 and sends the patient to the cashier', () => {
+    const problem =
+      'Not sent: Jobele PHC has no Pay1 Biller ID yet (Pay1 gives one per facility), so its bills cannot go to Pay1. Set it in Administration > Pay1 (MediHealth) > Departments and terminals.';
+    render(<Pay1BillCard status={bill({ pay1Status: 'FAILED', problem, problemKind: 'NOT_SENT', attempts: 1 })} />);
+    expect(screen.getByTestId('pay1-status')).toHaveTextContent('Not sent to Pay1');
+    const card = screen.getByTestId('pay1-card');
+    expect(card).toHaveTextContent('Pay1 is not set up at this PHC yet');
+    expect(card).toHaveTextContent('Ask the patient to pay at the cashier instead.');
+    expect(card).not.toHaveTextContent('tries again by itself');
+    expect(card).not.toHaveTextContent('Administration');
   });
 
   it('offers "Send to Pay1 now" for a bill that is not at Pay1 yet', () => {
