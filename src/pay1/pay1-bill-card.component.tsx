@@ -7,6 +7,7 @@ import { showSnackbar } from '@openmrs/esm-framework';
 import { formatNaira } from '../medication-request/pharmacy-bill.resource';
 import {
   checkPay1Payment,
+  isNotSetUp,
   isPay1Bill,
   mismatchAmounts,
   plainSendProblem,
@@ -37,6 +38,10 @@ export type Pay1View =
 
 export function pay1View(s: Pay1BillStatus | null | undefined): Pay1View {
   if (!isPay1Bill(s) || s.billVoided) {
+    return 'hidden';
+  }
+  // gap G: a bill that costs NGN 0 has nothing to pay, so it never goes to Pay1
+  if (s.pay1Status !== 'COMPLETED' && s.pay1Status !== 'REVERSED' && s.billStatus !== 'PAID' && Number(s.total) <= 0) {
     return 'hidden';
   }
   if (s.pay1Status === 'REVERSED') {
@@ -119,9 +124,11 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
           'It goes to Pay1 by itself in a few minutes. Send it now if the patient is ready to pay.',
         )
       : t('pay1HintNotSent', 'Send it to Pay1 so the patient can pay at the terminal.'),
-    failed: retrying
-      ? t('pay1HintFailedRetry', 'MediHealth tries again by itself. You can also send it again now.')
-      : t('pay1HintFailed', 'Send it again, or ask the patient to pay at the cashier.'),
+    failed: isNotSetUp(s.problem)
+      ? t('pay1HintNotSetUp', 'Ask the patient to pay at the cashier instead.')
+      : retrying
+        ? t('pay1HintFailedRetry', 'MediHealth tries again by itself. You can also send it again now.')
+        : t('pay1HintFailed', 'Send it again, or ask the patient to pay at the cashier.'),
     waiting: t(
       'pay1HintWaiting',
       'The patient pays at the {{phc}} Pay1 terminal with the bill number and phone below, or in the Pay1 app. {{after}}',
