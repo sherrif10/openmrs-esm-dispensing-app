@@ -22,6 +22,8 @@ export interface Pay1BillItem {
   quantity: number;
   total: number;
   order: string | null;
+  /** a lab test that will not be done: rejected by the lab, stopped, or voided (it stays on a bill Pay1 holds) */
+  stopped?: 'REJECTED' | 'STOPPED' | 'VOIDED' | null;
 }
 
 export interface Pay1BillStatus {
