@@ -13,6 +13,7 @@ import {
 } from '../utils';
 import { formatNaira, usePharmacyBill } from '../medication-request/pharmacy-bill.resource';
 import BulkActions from './bulk-actions.component';
+import Pay1PaymentStatus from './pay1-payment-status.component';
 import { PRIVILEGE_CREATE_DISPENSE } from '../constants';
 import {
   type AllergyIntolerance,
@@ -44,6 +45,14 @@ const PrescriptionDetails: React.FC<{
   const bulk = config.dispenseBehavior.bulkPickAndDispense;
   const { linesByOrder, error: pricesError, mutate: reloadPrices } = usePharmacyBill(bulk ? encounterUuid : null);
   const pricesAvailable = bulk && !pricesError;
+  // MediHealth Pay1: the receipts this prescription was billed on (one Pay1 status per bill)
+  const billedReceipts = Array.from(
+    new Set(
+      Object.values(linesByOrder)
+        .map((line) => line.billed)
+        .filter((receipt): receipt is string => !!receipt),
+    ),
+  );
   // "Picked from store" ticks: only to help the pharmacist keep track while collecting the drugs
   const [pickedFromStore, setPickedFromStore] = useState<Record<string, boolean>>({});
 
@@ -119,6 +128,7 @@ const PrescriptionDetails: React.FC<{
 
   return (
     <div className={styles.prescriptionContainer}>
+      {pricesAvailable && billedReceipts.map((receipt) => <Pay1PaymentStatus key={receipt} receiptNumber={receipt} />)}
       {isLoadingAllergies && (
         <Tile className={styles.skeletonTile}>
           <SkeletonText />
