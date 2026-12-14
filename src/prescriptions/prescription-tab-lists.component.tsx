@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
 import { type CustomTab, type PrescriptionStage } from '../types';
 import { type PharmacyConfig } from '../config-schema';
-import { MissingOptionalBackendDependencyError, useLocations } from '../location/location.resource';
+import { MissingOptionalBackendDependencyError, useLocations, usePharmacyScope } from '../location/location.resource';
 import { usePrescriptionsByStage } from '../medication-request/medication-request.resource';
 import StageTiles from '../dispensing-tiles/stage-tiles.component';
 import { useStageDateRange } from './stage-date-range';
@@ -41,11 +41,9 @@ const PrescriptionTabLists: React.FC = () => {
   const allPrescriptionsTab = firstStageTab + stages.length;
   const [selectedTab, setSelectedTab] = useState(firstStageTab);
 
-  // the tiles count what the stage tabs show by default: the pharmacy linked to this session location
-  const sessionPharmacyLocations = useMemo(
-    () => locations?.filter((location) => location.associatedPharmacyLocation === session.sessionLocation?.uuid) ?? [],
-    [locations, session],
-  );
+  // the tiles count what the stage tabs show by default: the pharmacy linked to this session location.
+  // MediHealth: PHC staff only ever get their own PHC (scopedLocations); superusers get every location.
+  const { defaultLocations: sessionPharmacyLocations, scopedLocations, locked } = usePharmacyScope(locations);
   const { range, setRange } = useStageDateRange();
   const { counts, isLoading: isCountsLoading } = usePrescriptionsByStage(
     !isLocationsLoading,
@@ -114,27 +112,30 @@ const PrescriptionTabLists: React.FC = () => {
             ))}
           </TabList>
           <TabPanels>
-            <PatientSearchTabPanel locations={locations} />
+            <PatientSearchTabPanel locations={scopedLocations} />
             {stages.map(({ stage }, index) => (
               <PrescriptionTabPanel
                 key={stage}
                 isTabActive={selectedTab === firstStageTab + index}
                 stage={stage}
-                locations={locations}
+                locations={scopedLocations}
+                lockedToLocations={locked}
                 isLocationsLoading={isLocationsLoading}
               />
             ))}
             <PrescriptionTabPanel
               isTabActive={selectedTab === allPrescriptionsTab}
               status={''}
-              locations={locations}
+              locations={scopedLocations}
+              lockedToLocations={locked}
               isLocationsLoading={isLocationsLoading}
             />
             {customTabs.map((tab, index) => (
               <PrescriptionTabPanel
                 isTabActive={selectedTab === allPrescriptionsTab + 1 + index}
                 customPrescriptionsTableEndpoint={tab.customPrescriptionsTableEndpoint}
-                locations={locations}
+                locations={scopedLocations}
+                lockedToLocations={locked}
                 isLocationsLoading={isLocationsLoading}
               />
             ))}

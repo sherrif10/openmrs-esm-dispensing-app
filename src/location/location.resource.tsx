@@ -91,3 +91,36 @@ function useVisitLocationDescendants(config: PharmacyConfig, enabled: boolean) {
 
   return { locations, ...rest, error: configError ?? rest.error };
 }
+
+/**
+ * MediHealth: true when this location is the pharmacy of the given login location, either through the
+ * "associated pharmacy location" attribute or because the login location IS the location (a PHC whose
+ * staff log in at the PHC itself and whose orders are placed at the PHC).
+ */
+export function isSessionPharmacyLocation(location: SimpleLocation, sessionLocationUuid?: string) {
+  return (
+    !!sessionLocationUuid &&
+    (location.associatedPharmacyLocation === sessionLocationUuid || location.id === sessionLocationUuid)
+  );
+}
+
+/**
+ * MediHealth: every PHC must see only its own prescriptions. When the login location is one of the filter
+ * locations, users other than superusers are locked to it: the lists, counts and patient search only
+ * offer that location. Superusers, and logins elsewhere, keep the full list.
+ */
+export function usePharmacyScope(locations: SimpleLocation[]) {
+  const { sessionLocation, user } = useSession();
+  return useMemo(() => {
+    const sessionLocations = (locations ?? []).filter((l) => isSessionPharmacyLocation(l, sessionLocation?.uuid));
+    const isSuperUser = !!user?.roles?.some((role) => role.display === 'System Developer');
+    const locked = sessionLocations.length > 0 && !isSuperUser;
+    // what the lists start on: the locked PHC, otherwise upstream's rule (the associated pharmacy location only)
+    const defaultLocations = locked
+      ? sessionLocations
+      : (locations ?? []).filter(
+          (l) => !!sessionLocation?.uuid && l.associatedPharmacyLocation === sessionLocation.uuid,
+        );
+    return { sessionLocations, locked, defaultLocations, scopedLocations: locked ? sessionLocations : locations };
+  }, [locations, sessionLocation?.uuid, user]);
+}
