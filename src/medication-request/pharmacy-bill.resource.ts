@@ -117,14 +117,17 @@ export function generatePharmacyBill(
       chosen[uuid] = q;
     }
   });
-  return openmrsFetch<{ receiptNumber: string; total: number; cashPoint?: string }>(
-    `${restBaseUrl}/billing/api/pharmacy-bill`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: { encounter: encounterUuid, orders: orderUuids, quantities: chosen },
-    },
-  );
+  return openmrsFetch<{
+    receiptNumber: string;
+    total: number;
+    cashPoint?: string;
+    /** MediHealth Pay1: what Pay1 said when the bill of a Pay1 visit was sent straight away */
+    pay1?: { status: string; invoiceId: string; reference?: string; amount?: number; problem?: string };
+  }>(`${restBaseUrl}/billing/api/pharmacy-bill`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: { encounter: encounterUuid, orders: orderUuids, quantities: chosen },
+  });
 }
 
 /** Priced, not billed, and no valid quantity typed yet: these block the bill. */

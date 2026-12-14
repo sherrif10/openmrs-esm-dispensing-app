@@ -84,6 +84,11 @@
       "name": "close-action-button",
       "slot": "prescription-action-button-slot",
       "component": "closeActionButton"
+    },
+    {
+      "name": "pay1-lab-payment-status",
+      "component": "pay1LabPaymentStatus",
+      "slot": "tests-ordered-actions-slot"
     }
   ],
   "workspaces2": [
@@ -160,6 +165,10 @@
     {
       "name": "on-prescription-filled-modal",
       "component": "onPrescriptionFilledModal"
+    },
+    {
+      "name": "pay1-bill-modal",
+      "component": "pay1BillModal"
     }
   ]
 }

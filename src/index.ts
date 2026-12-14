@@ -57,6 +57,10 @@ export const printPrescriptionPreviewModal = getAsyncLifecycle(
 export const deleteConfirmModal = getAsyncLifecycle(() => import('./history/delete-confirm.modal'), options);
 export const duplicateDispenseModal = getAsyncLifecycle(() => import('./forms/duplicate-dispense.modal'), options);
 
+// MediHealth Pay1 (terminal flow): Pay1 status tag on Laboratory > Tests ordered, and the bill card dialog
+export const pay1LabPaymentStatus = getAsyncLifecycle(() => import('./pay1/pay1-lab-status.component'), options);
+export const pay1BillModal = getAsyncLifecycle(() => import('./pay1/pay1-bill.modal'), options);
+
 export const patientDiagnoses = getAsyncLifecycle(() => import('./diagnoses/diagnoses.component'), options);
 export const patientConditions = getAsyncLifecycle(() => import('./conditions/conditions.component'), options);
 
