@@ -98,6 +98,12 @@
       "meta": {
         "fullWidth": true
       }
+    },
+    {
+      "name": "bill-alert",
+      "component": "billAlert",
+      "slot": "top-nav-actions-slot",
+      "order": 0
     }
   ],
   "workspaces2": [

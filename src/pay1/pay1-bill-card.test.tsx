@@ -125,10 +125,11 @@ describe('Pay1BillCard', () => {
     expect(screen.queryByRole('button', { name: /Send/ })).not.toBeInTheDocument();
   });
 
-  it('says an expired bill is expired (not "not sent") and sends the patient to the cashier', () => {
+  it('says an expired bill is expired (not "not sent") and that a new bill is needed (no cash)', () => {
     render(<Pay1BillCard status={bill({ pay1Status: 'EXPIRED', problemKind: 'EXPIRED' })} />);
     expect(screen.getByTestId('pay1-status')).toHaveTextContent('Pay1 bill expired');
-    expect(screen.getByText(/pay at the cashier/)).toBeInTheDocument();
+    expect(screen.getByText(/a new bill is needed/)).toBeInTheDocument();
+    expect(screen.queryByText(/cashier/)).not.toBeInTheDocument();
     expect(screen.queryByText(/not sent/i)).not.toBeInTheDocument();
   });
 
@@ -187,14 +188,15 @@ describe('Pay1BillCard', () => {
     expect(plainSendProblem(null, t)).toBe('');
   });
 
-  it('says plainly when the PHC is not set up for Pay1 and sends the patient to the cashier', () => {
+  it('says plainly when the PHC is not set up for Pay1 and who to ask (no cash)', () => {
     const problem =
       'Not sent: Jobele PHC has no Pay1 Biller ID yet (Pay1 gives one per facility), so its bills cannot go to Pay1. Set it in Administration > Pay1 (MediHealth) > Departments and terminals.';
     render(<Pay1BillCard status={bill({ pay1Status: 'FAILED', problem, problemKind: 'NOT_SENT', attempts: 1 })} />);
     expect(screen.getByTestId('pay1-status')).toHaveTextContent('Not sent to Pay1');
     const card = screen.getByTestId('pay1-card');
     expect(card).toHaveTextContent('Pay1 is not set up at this PHC yet');
-    expect(card).toHaveTextContent('Ask the patient to pay at the cashier instead.');
+    expect(card).toHaveTextContent('ask your Officer-in-Charge or the administrator');
+    expect(card).not.toHaveTextContent('cashier');
     expect(card).not.toHaveTextContent('tries again by itself');
     expect(card).not.toHaveTextContent('Administration');
   });

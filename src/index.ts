@@ -61,6 +61,8 @@ export const duplicateDispenseModal = getAsyncLifecycle(() => import('./forms/du
 export const pay1LabPaymentStatus = getAsyncLifecycle(() => import('./pay1/pay1-lab-status.component'), options);
 export const pay1BillModal = getAsyncLifecycle(() => import('./pay1/pay1-bill.modal'), options);
 export const pay1VisitFee = getAsyncLifecycle(() => import('./pay1/pay1-visit-fee.component'), options);
+// MediHealth (20 Dec 2026): chime + note when a new bill is made at the user's PHC (top bar bell)
+export const billAlert = getAsyncLifecycle(() => import('./pay1/bill-alert.component'), options);
 
 export const patientDiagnoses = getAsyncLifecycle(() => import('./diagnoses/diagnoses.component'), options);
 export const patientConditions = getAsyncLifecycle(() => import('./conditions/conditions.component'), options);
