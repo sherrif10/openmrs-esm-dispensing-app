@@ -10,6 +10,7 @@ import {
   useSession,
 } from '@openmrs/esm-framework';
 import { type PharmacyConfig } from '../config-schema';
+import Pay1PaidNotifications from '../pay1-notifications/pay1-paid-notifications.component';
 import styles from './pharmacy-header.scss';
 
 export const PharmacyHeader: React.FC = () => {
@@ -28,6 +29,7 @@ export const PharmacyHeader: React.FC = () => {
           <span className={styles.middot}>&middot;</span>
           <Calendar size={16} />
           <span className={styles.value}>{formatDate(new Date(), { noToday: true })}</span>
+          <Pay1PaidNotifications />
         </div>
       </div>
     </PageHeader>

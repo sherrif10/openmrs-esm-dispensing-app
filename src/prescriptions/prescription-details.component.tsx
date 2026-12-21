@@ -43,7 +43,13 @@ const PrescriptionDetails: React.FC<{
   const { medicationRequestBundles, error, isLoading } = usePrescriptionDetails(encounterUuid, config.refreshInterval);
   const { staleEncounterUuids } = useStaleEncounterUuids();
   const bulk = config.dispenseBehavior.bulkPickAndDispense;
-  const { linesByOrder, error: pricesError, mutate: reloadPrices } = usePharmacyBill(bulk ? encounterUuid : null);
+  const {
+    linesByOrder,
+    payBeforeDispense,
+    bills,
+    error: pricesError,
+    mutate: reloadPrices,
+  } = usePharmacyBill(bulk ? encounterUuid : null);
   const pricesAvailable = bulk && !pricesError;
   // MediHealth Pay1: the receipts this prescription was billed on (one Pay1 status per bill)
   const billedReceipts = Array.from(
@@ -212,6 +218,8 @@ const PrescriptionDetails: React.FC<{
             encounterUuid={encounterUuid}
             bundles={medicationRequestBundles}
             linesByOrder={linesByOrder}
+            payBeforeDispense={pricesAvailable && payBeforeDispense}
+            bills={bills}
             pricesAvailable={pricesAvailable}
             onBillChanged={() => void reloadPrices()}
             disabled={staleEncounterUuids.includes(encounterUuid)}

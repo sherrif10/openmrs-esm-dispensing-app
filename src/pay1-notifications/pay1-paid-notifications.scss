@@ -1,0 +1,150 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.container {
+  position: relative;
+  display: inline-flex;
+  margin-left: layout.$spacing-05;
+}
+
+.bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid colors.$gray-30;
+  border-radius: 50%;
+  background: colors.$white;
+  color: colors.$teal-70;
+  cursor: pointer;
+
+  &:hover {
+    background: colors.$teal-10;
+  }
+
+  &:focus {
+    outline: 2px solid colors.$blue-60;
+    outline-offset: 1px;
+  }
+}
+
+.badge {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.35rem;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.3rem;
+  border-radius: 0.7rem;
+  background: colors.$red-60;
+  color: colors.$white;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35rem;
+  text-align: center;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + layout.$spacing-03);
+  right: 0;
+  z-index: 9000;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  background: colors.$white;
+  border: 1px solid colors.$gray-20;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  text-align: left;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  border-bottom: 1px solid colors.$gray-20;
+}
+
+.panelTitle {
+  @include type.type-style('heading-compact-01');
+  color: $text-02;
+}
+
+.empty {
+  padding: layout.$spacing-05;
+  color: $text-02;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-02;
+  width: 100%;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border: 0;
+  border-bottom: 1px solid colors.$gray-10;
+  background: colors.$white;
+  color: $text-02;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: colors.$gray-10;
+  }
+}
+
+.itemNew {
+  background: colors.$teal-10;
+
+  .patient {
+    font-weight: 600;
+  }
+}
+
+.itemTop,
+.itemBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-03;
+}
+
+.patient {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-100;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: layout.$spacing-02;
+  border-radius: 50%;
+  background: colors.$red-60;
+}
+
+.amount {
+  @include type.type-style('heading-compact-01');
+  color: colors.$green-70;
+  white-space: nowrap;
+}
+
+.drugs {
+  @include type.type-style('body-compact-01');
+}
+
+.when {
+  @include type.type-style('helper-text-01');
+  color: colors.$gray-60;
+}

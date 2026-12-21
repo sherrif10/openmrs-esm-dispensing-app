@@ -23,6 +23,12 @@ export interface PharmacyBill {
   encounter: string;
   lines: Array<PharmacyBillLine>;
   unbilledTotal: number;
+  /** MediHealth Pay1: the visit is paid with Pay1 */
+  pay1Visit?: boolean;
+  /** MediHealth Pay1: bill at Pick Order, dispense only once the bill is paid */
+  payBeforeDispense?: boolean;
+  /** state of each bill the lines are on, by receipt number */
+  bills?: Record<string, { billStatus: string | null; paid: boolean }>;
 }
 
 export function pharmacyBillUrl(encounterUuid: string) {
@@ -33,10 +39,34 @@ export function usePharmacyBill(encounterUuid: string) {
   const { data, error, isLoading, mutate } = useSWR<{ data: PharmacyBill }, Error>(
     encounterUuid ? pharmacyBillUrl(encounterUuid) : null,
     openmrsFetch,
+    // a Pay1 visit waits for the patient's payment: refresh so Dispense Drugs unlocks by itself
+    { refreshInterval: (latest) => (latest?.data?.payBeforeDispense ? 15000 : 0) },
   );
   const linesByOrder: Record<string, PharmacyBillLine> = {};
   (data?.data?.lines ?? []).forEach((line) => (linesByOrder[line.order] = line));
-  return { linesByOrder, error, isLoading, mutate };
+  return {
+    linesByOrder,
+    payBeforeDispense: Boolean(data?.data?.payBeforeDispense),
+    bills: data?.data?.bills ?? {},
+    error,
+    isLoading,
+    mutate,
+  };
+}
+
+/**
+ * MediHealth Pay1: the drugs that may not be handed over yet: priced and either not billed or on a bill
+ * that is not paid. Drugs without a price have nothing to pay.
+ */
+export function ordersAwaitingPayment(
+  orderUuids: Array<string>,
+  linesByOrder: Record<string, PharmacyBillLine>,
+  bills: Record<string, { paid: boolean }>,
+) {
+  return orderUuids.filter((uuid) => {
+    const line = linesByOrder[uuid];
+    return line?.priced && (!line.billed || !bills[line.billed]?.paid);
+  });
 }
 
 /** Creates one pending bill for the given drug orders and sends it to the cashier. */
@@ -52,10 +82,7 @@ export function generatePharmacyBill(encounterUuid: string, orderUuids: Array<st
 }
 
 export function formatNaira(amount: number | null | undefined): string {
-  return (
-    '₦' +
-    Number(amount ?? 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  );
+  return '₦' + Number(amount ?? 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** Total of the prescription's priced drugs, leaving out the declined ones. */
