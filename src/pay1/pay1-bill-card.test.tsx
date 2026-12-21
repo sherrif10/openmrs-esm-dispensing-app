@@ -34,6 +34,12 @@ vi.mock('../medication-request/pay1-status.resource', async (importOriginal) => 
   };
 });
 
+// the lab's "Create Pay1 bill" preview (20 Dec 2026): nothing unbilled in these tests
+vi.mock('../medication-request/lab-bill.resource', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../medication-request/lab-bill.resource')>();
+  return { ...actual, useLabBill: vi.fn(() => ({ preview: null, isLoading: false, mutate: vi.fn() })) };
+});
+
 const mockMutateAll = vi.fn();
 vi.mock('swr', async (importOriginal) => {
   const actual = await importOriginal<typeof import('swr')>();

@@ -314,3 +314,44 @@
 .visitFeeItems {
   color: #393939;
 }
+
+// MediHealth (20 Dec 2026): the lab makes the lab bill: price per test, total and "Create Pay1 bill"
+.labPay1 {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.labPrice {
+  cursor: default;
+}
+
+.labTotal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  flex-basis: 100%;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #00796b;
+  background: #f4f4f4;
+}
+
+.labTotalText {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #161616;
+}
+
+.labRefusal {
+  margin: 0;
+  font-size: 0.875rem;
+  color: colors.$red-70;
+}
+
+.labHint {
+  font-size: 0.75rem;
+  color: #525252;
+}
