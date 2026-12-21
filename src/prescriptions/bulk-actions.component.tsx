@@ -16,9 +16,12 @@ import {
   useProviders,
 } from '../medication-dispense/medication-dispense.resource';
 import {
+  type DispenseQuantities,
   formatNaira,
   generatePharmacyBill,
   ordersAwaitingPayment,
+  ordersMissingQuantity,
+  parseQuantity,
   type PharmacyBillLine,
   prescriptionTotal,
   unbilledOrders,
@@ -32,6 +35,10 @@ interface BulkActionsProps {
   /** MediHealth Pay1 visit: bill at Pick Order, and dispense only once the bill is paid */
   payBeforeDispense?: boolean;
   bills?: Record<string, { billStatus: string | null; paid: boolean }>;
+  /** MediHealth: the quantities the pharmacy entered (price units), by order */
+  quantities?: DispenseQuantities;
+  /** the bill needs a quantity for every priced drug */
+  requireQuantity?: boolean;
   pricesAvailable: boolean;
   onBillChanged: () => void;
   disabled: boolean;
@@ -42,8 +49,11 @@ interface BulkActionsProps {
  * - Pick Order: every ordered drug moves to Picked in one click.
  * - Dispense Drugs: every picked drug is dispensed in one click (moving to Dispensed), and one bill is
  *   sent to the cashier for the dispensed drugs that have a price.
- * - Pay1 visits (payBeforeDispense): the bill is made at Pick Order (it goes to Pay1), and Dispense
- *   Drugs stays locked until that bill is paid. The server refuses it too.
+ * - Pay1 visits (payBeforeDispense): after Pick Order the pharmacy enters the quantities on the Picked tab and
+ *   presses "Create Pay1 bill" (it goes to Pay1); Dispense Drugs stays locked until that bill is paid. The
+ *   server refuses it too. (Until 9 Dec 2026 the Pay1 bill was made at Pick Order.)
+ * - MediHealth (8 Dec 2026): every priced drug is billed at the quantity the pharmacy entered, in the unit
+ *   its price is per, and dispensed at that quantity; the buttons that bill wait until each has one.
  */
 const BulkActions: React.FC<BulkActionsProps> = ({
   encounterUuid,
@@ -51,6 +61,8 @@ const BulkActions: React.FC<BulkActionsProps> = ({
   linesByOrder,
   payBeforeDispense = false,
   bills = {},
+  quantities = {},
+  requireQuantity = true,
   pricesAvailable,
   onBillChanged,
   disabled,
@@ -65,7 +77,14 @@ const BulkActions: React.FC<BulkActionsProps> = ({
   const days = config.medicationRequestExpirationPeriodInDays;
   const toPick = bundles.filter((bundle) => isBundlePickable(bundle, days));
   const toDispense = bundles.filter((bundle) => isBundleDispensable(bundle, days));
-  const total = prescriptionTotal(bundles, linesByOrder);
+  const total = prescriptionTotal(bundles, linesByOrder, quantities);
+  // drugs that would go on a bill now but have no quantity typed yet
+  const missing = (orderUuids: Array<string>) =>
+    pricesAvailable && requireQuantity ? ordersMissingQuantity(orderUuids, linesByOrder, quantities) : [];
+  const drugName = (uuid: string) => linesByOrder[uuid]?.drug ?? uuid;
+  // Pick Order needs nothing: the quantity is entered after picking (MediHealth, 9 Dec 2026)
+  const missingAtPick: Array<string> = [];
+  const missingAtDispense = payBeforeDispense ? [] : missing(toDispense.map((bundle) => bundle.request.id));
   const user = session?.user?.person?.display ?? session?.user?.display;
   // Pay1: picked drugs still to pay for, and those of them not billed yet (picked before this rule)
   const awaitingPayment = payBeforeDispense
@@ -88,7 +107,7 @@ const BulkActions: React.FC<BulkActionsProps> = ({
       return;
     }
     try {
-      const { data } = await generatePharmacyBill(encounterUuid, toBill);
+      const { data } = await generatePharmacyBill(encounterUuid, toBill, quantities);
       showSnackbar({
         kind: 'success',
         title: t('billSentToPay1', 'Bill {{receipt}} goes to Pay1', { receipt: data?.receiptNumber }),
@@ -129,9 +148,6 @@ const BulkActions: React.FC<BulkActionsProps> = ({
         title: t('orderPicked', 'Order picked'),
         subtitle: t('drugsMovedToPicked', '{{count}} drug(s) moved to Picked', { count: toPick.length }),
       });
-      if (payBeforeDispense) {
-        await billForPay1(toPick.map((bundle) => bundle.request.id));
-      }
     } catch (error) {
       showSnackbar({
         kind: 'error',
@@ -151,6 +167,16 @@ const BulkActions: React.FC<BulkActionsProps> = ({
     try {
       for (const bundle of toDispense) {
         const body = initiateMedicationDispenseBody(bundle.request, session, providers, true);
+        // dispensed at the billed / entered quantity, in the price unit (not the prescribed quantity)
+        const line = linesByOrder[bundle.request.id];
+        const dispensedQuantity = line?.billedQuantity ?? parseQuantity(quantities[bundle.request.id]);
+        if (line?.priced && line.priceUnit && dispensedQuantity) {
+          body.quantity = {
+            value: dispensedQuantity,
+            unit: line.priceUnit.display,
+            code: line.priceUnit.uuid,
+          };
+        }
         await saveMedicationDispense(body, MedicationDispenseStatus.completed);
         await updateMedicationRequestFulfillerStatus(bundle.request.id, MedicationRequestFulfillerStatus.completed);
         dispensed.push(bundle.request.id);
@@ -174,7 +200,7 @@ const BulkActions: React.FC<BulkActionsProps> = ({
     const toBill = unbilledOrders(dispensed, linesByOrder);
     if (toBill.length) {
       try {
-        const { data } = await generatePharmacyBill(encounterUuid, toBill);
+        const { data } = await generatePharmacyBill(encounterUuid, toBill, quantities);
         showSnackbar({
           kind: 'success',
           title: t('billSentToCashier', 'Bill {{receipt}} sent to the cashier', { receipt: data?.receiptNumber }),
@@ -217,9 +243,28 @@ const BulkActions: React.FC<BulkActionsProps> = ({
           }
         />
       )}
+      {missingAtPick.length + missingAtDispense.length + (pickedUnbilled.length ? missing(pickedUnbilled).length : 0) >
+        0 && (
+        <InlineNotification
+          kind="info"
+          lowContrast
+          hideCloseButton
+          data-testid="quantity-needed"
+          title={t('enterQuantities', 'Enter the quantity dispensed')}
+          subtitle={t('enterQuantitiesFor', 'For: {{drugs}}', {
+            drugs: Array.from(
+              new Set([...missingAtPick, ...missingAtDispense, ...missing(pickedUnbilled)].map(drugName)),
+            ).join(', '),
+          })}
+        />
+      )}
       <div className={styles.buttons}>
         {toPick.length > 0 && (
-          <Button kind="primary" onClick={() => void pickOrder()} disabled={disabled || Boolean(busy)}>
+          <Button
+            kind="primary"
+            onClick={() => void pickOrder()}
+            disabled={disabled || Boolean(busy) || missingAtPick.length > 0}
+            data-testid="pick-order">
             {busy === 'pick' ? (
               <InlineLoading description={t('picking', 'Picking...')} />
             ) : (
@@ -228,7 +273,11 @@ const BulkActions: React.FC<BulkActionsProps> = ({
           </Button>
         )}
         {pickedUnbilled.length > 0 && (
-          <Button kind="secondary" onClick={() => void createPay1Bill()} disabled={disabled || Boolean(busy)}>
+          <Button
+            kind="primary"
+            data-testid="create-pay1-bill"
+            onClick={() => void createPay1Bill()}
+            disabled={disabled || Boolean(busy) || missing(pickedUnbilled).length > 0}>
             {busy === 'bill' ? (
               <InlineLoading description={t('creatingBill', 'Creating the bill...')} />
             ) : (
@@ -240,7 +289,7 @@ const BulkActions: React.FC<BulkActionsProps> = ({
           <Button
             kind="primary"
             onClick={() => void dispenseDrugs()}
-            disabled={disabled || Boolean(busy) || awaitingPayment.length > 0}
+            disabled={disabled || Boolean(busy) || awaitingPayment.length > 0 || missingAtDispense.length > 0}
             data-testid="dispense-drugs">
             {busy === 'dispense' ? (
               <InlineLoading description={t('dispensing', 'Dispensing...')} />

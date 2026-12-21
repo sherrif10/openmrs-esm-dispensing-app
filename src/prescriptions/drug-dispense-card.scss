@@ -1,0 +1,159 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+
+.card {
+  width: 100%;
+  padding: 0 !important;
+  margin: 0 0 layout.$spacing-05;
+  background-color: #fff;
+  border: 1px solid colors.$gray-20;
+  border-left: layout.$spacing-02 solid var(--brand-03, #{colors.$teal-60});
+  border-radius: 4px;
+  overflow: hidden;
+
+  &.declined {
+    border-left-color: colors.$red-60;
+    opacity: 0.75;
+  }
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: layout.$spacing-05;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border-bottom: 1px solid colors.$gray-20;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: layout.$spacing-02;
+  min-width: 0;
+
+  :global(.cds--tag) {
+    margin: 0;
+  }
+}
+
+.drugName {
+  @include type.type-style('heading-03');
+  color: colors.$gray-100;
+  overflow-wrap: anywhere;
+}
+
+.headerTotal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.totalLabel {
+  @include type.type-style('label-01');
+  color: colors.$gray-60;
+}
+
+.totalValue {
+  @include type.type-style('heading-04');
+  color: colors.$gray-100;
+  white-space: nowrap;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+}
+
+.sectionTitle {
+  @include type.type-style('label-01');
+  color: colors.$gray-60;
+  text-transform: uppercase;
+  letter-spacing: 0.32px;
+  margin-bottom: layout.$spacing-03;
+}
+
+.prescription {
+  padding: layout.$spacing-04 layout.$spacing-05;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: layout.$spacing-05;
+  row-gap: layout.$spacing-02;
+  margin: 0;
+
+  dt {
+    @include type.type-style('body-compact-01');
+    color: colors.$gray-60;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+    color: colors.$gray-100;
+    font-weight: 600;
+    margin: 0;
+  }
+}
+
+.note {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+  margin-top: layout.$spacing-03;
+}
+
+.dispensing {
+  padding: layout.$spacing-04 layout.$spacing-05;
+  background-color: colors.$gray-10;
+  border-left: 1px solid colors.$gray-20;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: layout.$spacing-04;
+  flex-wrap: wrap;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  border-top: 1px solid colors.$gray-20;
+  min-height: 3rem;
+
+  :global(.cds--form-item) {
+    flex: 0 0 auto;
+  }
+}
+
+.footerEnd {
+  display: flex;
+  justify-content: flex-end;
+  margin-left: auto;
+
+  // Decline: compact instead of a big red block
+  :global(.cds--btn) {
+    min-height: 2rem;
+    padding-block: 0.375rem;
+  }
+}
+
+@media (max-width: 671px) {
+  .body {
+    grid-template-columns: 1fr;
+  }
+
+  .dispensing {
+    border-left: 0;
+    border-top: 1px solid colors.$gray-20;
+  }
+
+  .header {
+    flex-direction: column;
+  }
+
+  .headerTotal {
+    align-items: flex-start;
+  }
+}

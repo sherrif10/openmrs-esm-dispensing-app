@@ -17,6 +17,22 @@ export interface PharmacyBillLine {
   total: number | null;
   priced: boolean;
   billed: string | null;
+  /** MediHealth: the doctor's quantity, for reference only (not used for the price) */
+  prescribedQuantity?: number | null;
+  prescribedUnit?: string | null;
+  /** what one unit of the price is (Tablet, Strip, Pack...); null when not set yet */
+  priceUnit?: PriceUnit | null;
+  /** billable service whose price unit the pharmacy can set here (null: it comes from the stock item) */
+  priceUnitService?: string | null;
+  /** the prescribed quantity when it is already in the price unit */
+  suggestedQuantity?: number | null;
+  /** quantity on the bill, once billed */
+  billedQuantity?: number | null;
+}
+
+export interface PriceUnit {
+  uuid: string;
+  display: string;
 }
 
 export interface PharmacyBill {
@@ -29,6 +45,8 @@ export interface PharmacyBill {
   payBeforeDispense?: boolean;
   /** state of each bill the lines are on, by receipt number */
   bills?: Record<string, { billStatus: string | null; paid: boolean }>;
+  /** MediHealth: the pharmacy must enter the dispensed quantity of each drug it bills */
+  requireQuantity?: boolean;
 }
 
 export function pharmacyBillUrl(encounterUuid: string) {
@@ -48,6 +66,7 @@ export function usePharmacyBill(encounterUuid: string) {
     linesByOrder,
     payBeforeDispense: Boolean(data?.data?.payBeforeDispense),
     bills: data?.data?.bills ?? {},
+    requireQuantity: data?.data?.requireQuantity !== false,
     error,
     isLoading,
     mutate,
@@ -69,16 +88,81 @@ export function ordersAwaitingPayment(
   });
 }
 
-/** Creates one pending bill for the given drug orders and sends it to the cashier. */
-export function generatePharmacyBill(encounterUuid: string, orderUuids: Array<string>) {
+/** The quantities the pharmacy typed, by order uuid (as typed). */
+export type DispenseQuantities = Record<string, string>;
+
+/** A whole number from 1 to 9999, or null. */
+export function parseQuantity(value: string | number | null | undefined): number | null {
+  const text = String(value ?? '').trim();
+  if (!/^\d{1,4}$/.test(text)) {
+    return null;
+  }
+  const n = Number(text);
+  return n >= 1 && n <= 9999 ? n : null;
+}
+
+/**
+ * Creates one pending bill for the given drug orders and sends it to the cashier, each drug at the
+ * quantity the pharmacy entered (in the drug's price unit).
+ */
+export function generatePharmacyBill(
+  encounterUuid: string,
+  orderUuids: Array<string>,
+  quantities: DispenseQuantities = {},
+) {
+  const chosen: Record<string, number> = {};
+  orderUuids.forEach((uuid) => {
+    const q = parseQuantity(quantities[uuid]);
+    if (q !== null) {
+      chosen[uuid] = q;
+    }
+  });
   return openmrsFetch<{ receiptNumber: string; total: number; cashPoint?: string }>(
     `${restBaseUrl}/billing/api/pharmacy-bill`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: { encounter: encounterUuid, orders: orderUuids },
+      body: { encounter: encounterUuid, orders: orderUuids, quantities: chosen },
     },
   );
+}
+
+/** Priced, not billed, and no valid quantity typed yet: these block the bill. */
+export function ordersMissingQuantity(
+  orderUuids: Array<string>,
+  linesByOrder: Record<string, PharmacyBillLine>,
+  quantities: DispenseQuantities,
+) {
+  return unbilledOrders(orderUuids, linesByOrder).filter((uuid) => parseQuantity(quantities[uuid]) === null);
+}
+
+/** Line total: billed lines as billed, others at the typed quantity (0 until one is typed). */
+export function lineTotal(line: PharmacyBillLine | undefined, quantities: DispenseQuantities): number {
+  if (!line?.priced) {
+    return 0;
+  }
+  if (line.billed) {
+    return Number(line.total ?? 0);
+  }
+  const q = parseQuantity(quantities[line.order]);
+  return q === null ? 0 : q * Number(line.unitPrice ?? 0);
+}
+
+export function usePriceUnits() {
+  const { data } = useSWR<{ data: { units: Array<PriceUnit> } }, Error>(
+    `${restBaseUrl}/billing/api/price-units`,
+    openmrsFetch,
+  );
+  return data?.data?.units ?? [];
+}
+
+/** Saves what one unit of a billable service's price is. */
+export function savePriceUnit(serviceUuid: string, unitUuid: string) {
+  return openmrsFetch(`${restBaseUrl}/billing/api/price-units`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: { service: serviceUuid, unit: unitUuid },
+  });
 }
 
 export function formatNaira(amount: number | null | undefined): string {
@@ -89,13 +173,11 @@ export function formatNaira(amount: number | null | undefined): string {
 export function prescriptionTotal(
   bundles: Array<MedicationRequestBundle>,
   linesByOrder: Record<string, PharmacyBillLine>,
+  quantities: DispenseQuantities = {},
 ): number {
   return (bundles ?? [])
     .filter((bundle) => !isBundleDeclined(bundle))
-    .reduce((sum, bundle) => {
-      const line = linesByOrder[bundle.request.id];
-      return sum + (line?.priced ? Number(line.total ?? 0) : 0);
-    }, 0);
+    .reduce((sum, bundle) => sum + lineTotal(linesByOrder[bundle.request.id], quantities), 0);
 }
 
 /** Orders that can still go on a bill: priced and not billed yet. */

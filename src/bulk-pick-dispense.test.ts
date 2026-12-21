@@ -12,6 +12,9 @@ import { OPENMRS_FHIR_EXT_REQUEST_FULFILLER_STATUS } from './constants';
 import { isBundleDeclined, isBundleDispensable, isBundlePickable } from './utils';
 import {
   formatNaira,
+  lineTotal,
+  ordersMissingQuantity,
+  parseQuantity,
   type PharmacyBillLine,
   prescriptionTotal,
   unbilledOrders,
@@ -19,7 +22,11 @@ import {
 import { remainingPageOffsets } from './medication-request/medication-request.resource';
 import { stageDateParams, todayRange } from './prescriptions/stage-date-range';
 
-const request = (id: string, fulfillerStatus?: MedicationRequestFulfillerStatus, status = MedicationRequestStatus.active) =>
+const request = (
+  id: string,
+  fulfillerStatus?: MedicationRequestFulfillerStatus,
+  status = MedicationRequestStatus.active,
+) =>
   ({
     resourceType: 'MedicationRequest',
     id,
@@ -73,7 +80,9 @@ describe('Dispense Drugs: which drugs are dispensed', () => {
     expect(isBundleDispensable(bundle(request('a')), 90)).toBe(false);
     expect(
       isBundleDispensable(
-        bundle(request('a', MedicationRequestFulfillerStatus.in_progress), [dispense('a', MedicationDispenseStatus.declined)]),
+        bundle(request('a', MedicationRequestFulfillerStatus.in_progress), [
+          dispense('a', MedicationDispenseStatus.declined),
+        ]),
         90,
       ),
     ).toBe(false);
@@ -101,7 +110,7 @@ describe('Dispense Drugs: which drugs are dispensed', () => {
 });
 
 describe('Prices', () => {
-  test('the total adds the priced drugs and leaves out declined and unpriced ones', () => {
+  test('the total is the quantity the pharmacy entered x the price; declined and unpriced left out', () => {
     const bundles = [
       bundle(request('act')),
       bundle(request('pcm')),
@@ -114,8 +123,28 @@ describe('Prices', () => {
       declined: line('declined', 999),
       noprice: line('noprice', null, false),
     };
-    expect(prescriptionTotal(bundles, lines)).toBe(8550);
+    // nothing typed yet: no total
+    expect(prescriptionTotal(bundles, lines)).toBe(0);
+    // 1 pack of ACT, 3 strips of PCM (declined and unpriced never count)
+    expect(prescriptionTotal(bundles, lines, { act: '1', pcm: '3', declined: '5', noprice: '2' })).toBe(8850);
     expect(isBundleDeclined(bundles[2])).toBe(true);
+  });
+
+  test('a billed drug counts at its billed total, whatever is typed', () => {
+    const billed = { ...line('a', 500, true, '0191-7'), total: 1500, billedQuantity: 3 };
+    expect(lineTotal(billed, { a: '10' })).toBe(1500);
+  });
+
+  test('quantities are whole numbers from 1 to 9999', () => {
+    expect(parseQuantity('2')).toBe(2);
+    expect(parseQuantity(' 12 ')).toBe(12);
+    ['', '0', '-1', '1.5', '10000', 'abc', null, undefined].forEach((v) => expect(parseQuantity(v)).toBeNull());
+  });
+
+  test('every priced, unbilled drug needs a quantity before it can be billed', () => {
+    const lines = { a: line('a', 100), b: line('b', 100, true, '0191-7'), c: line('c', null, false), d: line('d', 50) };
+    expect(ordersMissingQuantity(['a', 'b', 'c', 'd'], lines, { d: '2' })).toEqual(['a']);
+    expect(ordersMissingQuantity(['a', 'd'], lines, { a: '1.5', d: '2' })).toEqual(['a']);
   });
 
   test('only priced, not yet billed drugs go on the bill', () => {
