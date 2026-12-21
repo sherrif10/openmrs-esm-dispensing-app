@@ -60,6 +60,7 @@ export const duplicateDispenseModal = getAsyncLifecycle(() => import('./forms/du
 // MediHealth Pay1 (terminal flow): Pay1 status tag on Laboratory > Tests ordered, and the bill card dialog
 export const pay1LabPaymentStatus = getAsyncLifecycle(() => import('./pay1/pay1-lab-status.component'), options);
 export const pay1BillModal = getAsyncLifecycle(() => import('./pay1/pay1-bill.modal'), options);
+export const pay1VisitFee = getAsyncLifecycle(() => import('./pay1/pay1-visit-fee.component'), options);
 
 export const patientDiagnoses = getAsyncLifecycle(() => import('./diagnoses/diagnoses.component'), options);
 export const patientConditions = getAsyncLifecycle(() => import('./conditions/conditions.component'), options);

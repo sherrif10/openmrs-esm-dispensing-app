@@ -10,7 +10,7 @@ const Pay1BillModal: React.FC<{
   bill: string;
   /** the test whose tag was clicked (marked on the bill's list of tests) */
   order?: string;
-  context?: 'pharmacy' | 'lab';
+  context?: 'pharmacy' | 'lab' | 'records';
   closeModal: () => void;
 }> = ({ bill, order, context = 'lab', closeModal }) => {
   const { t } = useTranslation();

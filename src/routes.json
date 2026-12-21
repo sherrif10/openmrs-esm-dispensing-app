@@ -89,6 +89,15 @@
       "name": "pay1-lab-payment-status",
       "component": "pay1LabPaymentStatus",
       "slot": "tests-ordered-actions-slot"
+    },
+    {
+      "name": "pay1-visit-fee",
+      "component": "pay1VisitFee",
+      "slot": "patient-chart-summary-dashboard-slot",
+      "order": 0,
+      "meta": {
+        "fullWidth": true
+      }
     }
   ],
   "workspaces2": [

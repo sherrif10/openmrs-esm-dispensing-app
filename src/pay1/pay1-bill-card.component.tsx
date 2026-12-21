@@ -7,6 +7,7 @@ import { showSnackbar } from '@openmrs/esm-framework';
 import { formatNaira } from '../medication-request/pharmacy-bill.resource';
 import {
   checkPay1Payment,
+  isNotSetUp,
   isPay1Bill,
   mismatchAmounts,
   plainSendProblem,
@@ -37,6 +38,10 @@ export type Pay1View =
 
 export function pay1View(s: Pay1BillStatus | null | undefined): Pay1View {
   if (!isPay1Bill(s) || s.billVoided) {
+    return 'hidden';
+  }
+  // gap G: a bill that costs NGN 0 has nothing to pay, so it never goes to Pay1
+  if (s.pay1Status !== 'COMPLETED' && s.pay1Status !== 'REVERSED' && s.billStatus !== 'PAID' && Number(s.total) <= 0) {
     return 'hidden';
   }
   if (s.pay1Status === 'REVERSED') {
@@ -75,8 +80,8 @@ const ICONS = { waiting: Time, paid: CheckmarkFilled, problem: ErrorFilled, idle
 
 interface Pay1BillCardProps {
   status: Pay1BillStatus;
-  /** pharmacy: drugs are handed over after payment; lab: the test starts after payment */
-  context?: 'pharmacy' | 'lab';
+  /** pharmacy: drugs are handed over after payment; lab: the test starts after payment; records: the card is given after payment */
+  context?: 'pharmacy' | 'lab' | 'records';
   /** called after a send or a check, to reload the status */
   onChanged?: () => void;
   /** lab: the test the card was opened from, marked in the list of tests on the bill */
@@ -97,7 +102,9 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
   const after =
     context === 'lab'
       ? t('pay1LabAfter', 'Start the test when this shows Paid.')
-      : t('pay1PharmacyAfter', 'Hand over the drugs when this shows Paid.');
+      : context === 'records'
+        ? t('pay1RecordsAfter', 'Give the patient the card (on to vital signs) when this shows Paid.')
+        : t('pay1PharmacyAfter', 'Hand over the drugs when this shows Paid.');
   const reason = plainSendProblem(s.problem, t);
 
   const titles: Record<Exclude<Pay1View, 'hidden'>, string> = {
@@ -119,24 +126,34 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
           'It goes to Pay1 by itself in a few minutes. Send it now if the patient is ready to pay.',
         )
       : t('pay1HintNotSent', 'Send it to Pay1 so the patient can pay at the terminal.'),
-    failed: retrying
-      ? t('pay1HintFailedRetry', 'MediHealth tries again by itself. You can also send it again now.')
-      : t('pay1HintFailed', 'Send it again, or ask the patient to pay at the cashier.'),
+    failed: isNotSetUp(s.problem)
+      ? t(
+          'pay1HintNotSetUpNoCash',
+          'Pay1 is not set up at this PHC yet: ask your Officer-in-Charge or the administrator.',
+        )
+      : retrying
+        ? t('pay1HintFailedRetry', 'MediHealth tries again by itself. You can also send it again now.')
+        : t('pay1HintFailedNoCash', 'Send it again. If it still fails, ask your Officer-in-Charge.'),
     waiting: t(
       'pay1HintWaiting',
       'The patient pays at the {{phc}} Pay1 terminal with the bill number and phone below, or in the Pay1 app. {{after}}',
       { phc, after },
     ),
     mismatch:
-      context === 'lab'
+      context === 'records'
         ? t(
-            'pay1HintMismatchLab',
-            'It is not marked paid. Do not start the test yet: ask your Officer-in-Charge to check it with Pay1.',
+            'pay1HintMismatchRecords',
+            'It is not marked paid. Do not give the card yet: ask your Officer-in-Charge to check it with Pay1.',
           )
-        : t(
-            'pay1HintMismatch',
-            'It is not marked paid. Do not hand over the drugs yet: ask your Officer-in-Charge to check it with Pay1.',
-          ),
+        : context === 'lab'
+          ? t(
+              'pay1HintMismatchLab',
+              'It is not marked paid. Do not start the test yet: ask your Officer-in-Charge to check it with Pay1.',
+            )
+          : t(
+              'pay1HintMismatch',
+              'It is not marked paid. Do not hand over the drugs yet: ask your Officer-in-Charge to check it with Pay1.',
+            ),
     paid: [
       s.datePaid ? formatWhen(s.datePaid) : null,
       s.paymentMethod,
@@ -146,10 +163,13 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
       .join(' · '),
     paidCashier: t('pay1HintPaidCashier', 'This bill was paid in MediHealth, not on Pay1.'),
     paidProblem: s.problem ?? '',
-    expired: t('pay1HintExpired', 'It was not paid in time. Ask the patient to pay at the cashier instead.'),
+    expired: t(
+      'pay1HintExpiredNoCash',
+      'It was not paid in time, so it was closed. Ask your Officer-in-Charge: a new bill is needed.',
+    ),
     reversed: t(
-      'pay1HintReversed',
-      'Pay1 took this payment back. The patient must pay again (cashier) before anything is handed over.',
+      'pay1HintReversedNoCash',
+      'Pay1 took this payment back. The patient must pay again on Pay1 before anything is handed over: ask your Officer-in-Charge.',
     ),
   };
 
@@ -188,7 +208,19 @@ const Pay1BillCard: React.FC<Pay1BillCardProps> = ({ status: s, context = 'pharm
     setBusy('check');
     try {
       const { data } = await checkPay1Payment(s.invoice);
-      const checked = data as { status?: string };
+      const checked = data as { status?: string; lastError?: string | null };
+      const wrongAmount = checked?.status === 'PENDING' && mismatchAmounts(checked?.lastError) !== null;
+      if (wrongAmount) {
+        showSnackbar({
+          kind: 'error',
+          title: t('pay1TitleMismatch', 'Wrong amount paid on Pay1'),
+          subtitle: t(
+            'pay1CheckMismatchDetail',
+            'It is not marked paid: ask your Officer-in-Charge to check it with Pay1.',
+          ),
+        });
+        return;
+      }
       showSnackbar({
         kind: checked?.status === 'COMPLETED' ? 'success' : 'info',
         isLowContrast: true,

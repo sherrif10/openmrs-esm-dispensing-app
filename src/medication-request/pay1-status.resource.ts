@@ -126,8 +126,19 @@ export function reasonOf(error: unknown): string {
 /** Network and connection errors become one plain sentence; Pay1's own refusals are already plain and stay. */
 const UNREACHABLE =
   /^(The server could not connect to Pay1|Could not reach Pay1|The server cannot find|Pay1 did not answer in time|Secure \(https\) connection to Pay1 failed)/i;
+/** Gap F: the PHC has no Pay1 Biller ID, so its bills cannot go to Pay1 (retrying will not help). */
+export function isNotSetUp(problem: string | null | undefined): boolean {
+  return /has no Pay1 Biller ID yet/i.test(problem ?? '');
+}
+
 export function plainSendProblem(problem: string | null | undefined, t: (key: string, fallback: string) => string) {
   const text = (problem ?? '').replace(/^Not sent:\s*/i, '').trim();
+  if (isNotSetUp(text)) {
+    return t(
+      'pay1NotSetUp',
+      'Pay1 is not set up at this PHC yet (it has no Pay1 Biller ID), so this bill cannot go to Pay1. Tell the administrator.',
+    );
+  }
   if (UNREACHABLE.test(text)) {
     return t('pay1Unreachable', 'MediHealth could not reach Pay1 just now (internet or Pay1 is down).');
   }
