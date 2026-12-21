@@ -20,6 +20,12 @@
       "route": "dispensing",
       "online": true,
       "offline": true
+    },
+    {
+      "component": "billSoundSettings",
+      "route": "bill-sound",
+      "online": true,
+      "offline": false
     }
   ],
   "extensions": [
@@ -104,6 +110,11 @@
       "component": "billAlert",
       "slot": "top-nav-actions-slot",
       "order": 0
+    },
+    {
+      "name": "bill-sound-admin-card-link",
+      "component": "billSoundAdminCard",
+      "slot": "system-admin-page-card-link-slot"
     }
   ],
   "workspaces2": [

@@ -63,6 +63,9 @@ export const pay1BillModal = getAsyncLifecycle(() => import('./pay1/pay1-bill.mo
 export const pay1VisitFee = getAsyncLifecycle(() => import('./pay1/pay1-visit-fee.component'), options);
 // MediHealth (20 Dec 2026): chime + note when a new bill is made at the user's PHC (top bar bell)
 export const billAlert = getAsyncLifecycle(() => import('./pay1/bill-alert.component'), options);
+// MediHealth (21 Dec 2026): System Administration > New bill sound (the system admin uploads the sound)
+export const billSoundSettings = getAsyncLifecycle(() => import('./pay1/bill-sound-settings.component'), options);
+export const billSoundAdminCard = getAsyncLifecycle(() => import('./pay1/bill-sound-admin-card.component'), options);
 
 export const patientDiagnoses = getAsyncLifecycle(() => import('./diagnoses/diagnoses.component'), options);
 export const patientConditions = getAsyncLifecycle(() => import('./conditions/conditions.component'), options);

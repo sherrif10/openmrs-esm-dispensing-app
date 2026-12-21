@@ -4,13 +4,21 @@ import { Notification, NotificationOff } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
 import { openmrsFetch, restBaseUrl, showSnackbar, useSession } from '@openmrs/esm-framework';
 import { formatNaira } from '../medication-request/pharmacy-bill.resource';
-import { installSoundUnlock, isBillSoundMuted, isOwnBill, playBillSound, setBillSoundMuted } from './bill-sound';
+import {
+  installSoundUnlock,
+  isBillSoundMuted,
+  isOwnBill,
+  playBillSound,
+  setBillSoundMuted,
+  setBillSoundVersion,
+} from './bill-sound';
 
 /**
  * MediHealth (20 Dec 2026): rings a chime and shows a note whenever a new bill is made at the PHC the user
  * logged in at (lab, drugs, registration fee, any service), for staff who handle bills: lab, pharmacy,
  * records and cashiers. The bell in the top bar turns the sound off and on (kept in this browser).
  * Several tabs open: only one rings.
+ * 21 Dec 2026: the feed also says which sound to ring (the system admin's upload, or the built-in chime).
  */
 export interface NewBill {
   uuid: string;
@@ -92,13 +100,17 @@ const BillAlert: React.FC = () => {
       try {
         if (after === null) {
           // start from the newest bill now: bills made before this page opened do not ring
-          const res = await openmrsFetch<{ latest: number }>(ALERTS);
+          const res = await openmrsFetch<{ latest: number; sound?: string | null }>(ALERTS);
+          setBillSoundVersion(res.data?.sound);
           after = Math.max(Number(res.data?.latest ?? 0), shared());
           window.localStorage.setItem(shareKey, String(Math.max(after, shared())));
           setAllowed(true);
         } else {
           const from = Math.max(after, shared());
-          const res = await openmrsFetch<{ latest: number; bills: Array<NewBill> }>(`${ALERTS}?after=${from}`);
+          const res = await openmrsFetch<{ latest: number; bills: Array<NewBill>; sound?: string | null }>(
+            `${ALERTS}?after=${from}`,
+          );
+          setBillSoundVersion(res.data?.sound);
           const latest = Number(res.data?.latest ?? from);
           after = Math.max(latest, from);
           if (latest > shared()) {

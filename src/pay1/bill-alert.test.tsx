@@ -4,7 +4,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { openmrsFetch, showSnackbar, useSession } from '@openmrs/esm-framework';
 import BillAlert from './bill-alert.component';
-import { isOwnBill, playBillSound, setBillSoundMuted } from './bill-sound';
+import { isOwnBill, playBillSound, setBillSoundMuted, setBillSoundVersion } from './bill-sound';
 
 vi.mock('react-i18next', () => {
   const t = (key: string, fallback?: unknown, values?: Record<string, unknown>) =>
@@ -18,6 +18,7 @@ vi.mock('./bill-sound', () => ({
   setBillSoundMuted: vi.fn(),
   playBillSound: vi.fn(() => true),
   isOwnBill: vi.fn(() => false),
+  setBillSoundVersion: vi.fn(),
 }));
 
 const mockFetch = vi.mocked(openmrsFetch);
@@ -69,6 +70,20 @@ describe('BillAlert (new bill chime)', () => {
     expect(mockSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'New bill MH-0042-7', subtitle: 'Ada Obi · ₦3,600.00 · Lab tests' }),
     );
+  });
+
+  it('rings the sound the system admin uploaded (the feed says which)', async () => {
+    const mockVersion = vi.mocked(setBillSoundVersion);
+    mockVersion.mockClear();
+    mockFetch
+      .mockResolvedValueOnce({ data: { latest: 10, sound: 'abc123' } } as never)
+      .mockResolvedValueOnce({ data: { latest: 11, bills: [newBill('b11')], sound: null } } as never);
+    render(<BillAlert />);
+    await flush();
+    expect(mockVersion).toHaveBeenLastCalledWith('abc123');
+    await flush(10000);
+    expect(mockVersion).toHaveBeenLastCalledWith(null); // the admin went back to the built-in chime
+    expect(mockSound).toHaveBeenCalledTimes(1);
   });
 
   it('does not ring again for a bill this tab made', async () => {

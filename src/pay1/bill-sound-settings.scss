@@ -1,0 +1,97 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.page {
+  max-width: 48rem;
+  margin: layout.$spacing-07 auto;
+  padding: 0 layout.$spacing-05;
+}
+
+.title {
+  @include type.type-style('heading-04');
+  margin-bottom: layout.$spacing-03;
+}
+
+.subtitle {
+  @include type.type-style('heading-02');
+  margin-bottom: layout.$spacing-02;
+}
+
+.intro {
+  @include type.type-style('body-01');
+  margin-bottom: layout.$spacing-06;
+  color: colors.$gray-70;
+}
+
+.current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: layout.$spacing-05;
+  margin-bottom: layout.$spacing-07;
+  border-left: 4px solid colors.$teal-50;
+}
+
+.label {
+  @include type.type-style('label-01');
+  color: colors.$gray-70;
+}
+
+.value {
+  @include type.type-style('heading-03');
+  word-break: break-word;
+}
+
+.muted {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+}
+
+.change {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-04;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: layout.$spacing-04;
+}
+
+.picked {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-03;
+  padding: layout.$spacing-03 layout.$spacing-04;
+  background: colors.$green-10;
+  border-left: 4px solid colors.$green-50;
+  word-break: break-word;
+}
+
+.problem {
+  max-width: 100%;
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.cardHeading {
+  @include type.type-style('heading-compact-01');
+  margin-bottom: layout.$spacing-03;
+}
+
+.cardContent {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+}
+
+.cardTile {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  min-height: 7rem;
+}
